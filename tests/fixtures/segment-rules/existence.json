@@ -1,0 +1,62 @@
+{
+  "fieldType": "existence",
+  "description": "Existence / null filter (is_null / is_not_null)",
+  "brandbot": {
+    "uuid": "UIA",
+    "frontend": true,
+    "vendor_condition_template_uuid": "tmpl-existence-001",
+    "vendor_condition_template_version_uuid": "ver-existence-001",
+    "steps": [
+      {
+        "type": "existence",
+        "step": 1,
+        "external_id": "has_email",
+        "selected_option": "is_not_null"
+      }
+    ]
+  },
+  "xhb": {
+    "uuid": "tmpl-existence-001",
+    "version_uuid": "ver-existence-001",
+    "steps": [
+      {
+        "type": "existence",
+        "step": 1,
+        "external_id": "has_email",
+        "selected_option": "is_not_null",
+        "metadata": {
+          "label": "Has email"
+        }
+      }
+    ]
+  },
+  "xhbAfterLoadFromBrandbot": {
+    "uuid": "tmpl-existence-001",
+    "version_uuid": "ver-existence-001",
+    "steps": [
+      {
+        "type": "existence",
+        "step": 1,
+        "external_id": "has_email",
+        "selected_option": "is_not_null"
+      }
+    ]
+  },
+  "brandbotAfterSaveFromXhb": {
+    "uuid": "UIA",
+    "frontend": true,
+    "vendor_condition_template_uuid": "tmpl-existence-001",
+    "vendor_condition_template_version_uuid": "ver-existence-001",
+    "steps": [
+      {
+        "type": "existence",
+        "step": 1,
+        "external_id": "has_email",
+        "selected_option": "is_not_null",
+        "metadata": {
+          "label": "Has email"
+        }
+      }
+    ]
+  }
+}

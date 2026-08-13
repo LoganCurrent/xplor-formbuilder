@@ -1,0 +1,112 @@
+.datatable {
+  margin-bottom: 5rem;
+
+  .bb-datatable thead tr {
+    border: none;
+    font-size: 0.625rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    line-height: 1.25rem;
+    color: #617080;
+    cursor: pointer;
+  }
+
+  .bb-datatable thead tr td {
+    border: none;
+  }
+
+  .bb-datatable tbody {
+    border: solid 1px #cdd7e2;
+  }
+
+  .bb-datatable tbody tr td {
+    font-size: 0.825rem;
+    color: #617080;
+    line-height: 1.25rem;
+    background-color: white;
+    border-bottom: 1px solid var(--xpl-color-gray-400);
+    // // box-shadow: 0 1px 0 0 rgba(100, 164, 210, 0.13);
+    transition: all 150ms ease-in-out;
+  }
+
+  .bb-datatable tbody tr:first-child td {
+    border-top: 1px solid var(--xpl-color-gray-400);
+  }
+
+  .bb-datatable tbody tr td:last-child {
+    padding-right: 1rem;
+    width: 7rem;
+    max-width: 7rem;
+  }
+
+  .bb-datatable tbody tr td:first-child {
+    width: 2rem;
+    max-width: 2rem;
+  }
+
+  .bb-datatable tbody tr td a {
+    color: #6923f4;
+  }
+
+  .bb-datatable tbody tr td a:hover {
+    text-decoration: none;
+  }
+
+  .bb-datatable.table-hover tbody tr:hover td,
+  .bb-datatable.table-hover tbody tr.selected td,
+  .bb-datatable.table-hover tbody tr:hover td:first-child,
+  .bb-datatable.table-hover tbody tr:hover td:last-child {
+    cursor: pointer;
+    border-top: 1px solid var(--xpl-color-secondary-lm);
+    border-bottom: 1px solid var(--xpl-color-secondary-lm);
+  }
+
+  .bb-datatable.table-hover tbody tr:hover td:first-child {
+    border-left: 1px solid var(--xpl-color-secondary-lm);
+  }
+
+  .bb-datatable.table-hover tbody tr:hover td:last-child {
+    border-right: 1px solid var(--xpl-color-secondary-lm);
+  }
+
+  .bb-datatable.table-hover tbody tr:hover {
+    // box-shadow: 0 0 5px 0 rgba(0, 0, 0, 0.1);
+  }
+
+  .filters {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 2rem;
+    margin-bottom: 2rem;
+  }
+
+  .filters input {
+    width: auto;
+  }
+
+  .pages {
+    display: flex;
+    align-items: center;
+    font-size: 0.875rem;
+    color: #2e4457;
+  }
+
+  .pages-flip {
+    display: flex;
+    margin-right: 1rem;
+  }
+
+  .page-left,
+  .page-right {
+    cursor: pointer;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 39.5px;
+    height: 2.25rem;
+    border-radius: 6px;
+    background-color: #f9fafb;
+    border: solid 1px #dfe3e8;
+  }
+}

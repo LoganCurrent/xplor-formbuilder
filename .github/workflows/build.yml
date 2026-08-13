@@ -1,0 +1,34 @@
+name: build
+
+on:
+  pull_request:
+    types: ['opened', 'edited', 'reopened', 'synchronize']
+  merge_group:
+    types: [checks_requested]
+
+env:
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  VITE_APP_HEAP_ID: ${{ vars.VITE_APP_HEAP_ID }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    if: github.actor != 'dependabot[bot]'
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v3
+
+      - uses: actions/setup-node@v3
+        with:
+          node-version: 'lts/iron'
+          cache: 'npm'
+
+      - name: setup env for build
+        run: |
+          export VITE_APP_HEAP_ID=${{ env.VITE_APP_HEAP_ID }}
+          export VUE_APP_CONFIG_CAT_SDK=${{ env.VUE_APP_CONFIG_CAT_SDK }}
+
+      - run: npm i -g npm@11.3.0
+      - run: npm ci
+      - run: npm run build

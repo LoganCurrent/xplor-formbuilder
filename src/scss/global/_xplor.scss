@@ -1,0 +1,232 @@
+body {
+  font-family: var(--xpl-font-family-default);
+  line-height: 1.5;
+}
+
+/*
+ * Override to fix styling for badging and nav for classic UI
+ */
+.xpl-secondary-nav nav ul li.xpl-nav-item a {
+  border-right-width: 0px;
+  border-bottom-width: 4px;
+  width: 100%;
+}
+
+.form-control {
+  border-width: 1px;
+  border-radius: 6px;
+
+  &:hover,
+  &:focus,
+  &.active {
+    border-color: var(--xpl-color-secondary-lm);
+  }
+}
+.input-group {
+  .form-control,
+  .input-group-addon {
+    transition-duration: 0s !important;
+  }
+  &:hover,
+  &:focus,
+  &.active {
+    .input-group-addon {
+      border-color: var(--xpl-color-secondary-lm);
+    }
+    .form-control {
+      border-color: var(--xpl-color-secondary-lm);
+    }
+  }
+}
+
+.input-group-addon {
+  border-width: 1px;
+  border-radius: 0.375rem;
+}
+
+//button
+.btn.btn-bb-primary {
+  border-radius: 3rem;
+}
+
+//Avatar
+
+.xpl-secondary-nav ul {
+  flex-direction: row !important;
+  list-style-type: none;
+}
+
+//tables
+.datatable {
+  thead {
+    td {
+      white-space: nowrap;
+    }
+  }
+}
+
+.list-group-item.active {
+  background-color: var(--xpl-color-secondary-bg-lm);
+  border-color: var(--xpl-color-secondary-bg-lm);
+  color: inherit;
+}
+
+.xpl-buttons {
+  > button {
+    margin-right: 16px;
+
+    &:last-child {
+      margin-right: 0;
+    }
+  }
+}
+
+.nav-link {
+  padding: 0.7rem 1rem;
+}
+
+.mr-16,
+.button-separator {
+  margin-right: var(--xpl-size-spacing-16);
+}
+
+.mr-8 {
+  margin-right: var(--xpl-size-spacing-8);
+}
+
+.go-back,
+a {
+  color: var(--xpl-color-action-primary-lm);
+
+  &:hover {
+    color: var(--xpl-color-action-primary-hover-lm);
+  }
+}
+
+a.xpl-button--warning,
+button.xpl-button--warning {
+  &.xpl-button--secondary {
+    --tw-bg-opacity: 1;
+    background-color: rgba(255, 255, 255, var(--tw-bg-opacity));
+    --tw-border-opacity: 1;
+    border-color: rgba(194, 33, 15, var(--tw-border-opacity));
+    --tw-text-opacity: 1;
+    // color: rgba(48, 45, 59, var(--tw-text-opacity));
+    color: rgba(194, 33, 15, var(--tw-text-opacity));
+
+    &:hover {
+      background-color: rgba(194, 33, 15, var(--tw-bg-opacity));
+      color: rgba(255, 255, 255, var(--tw-text-opacity));
+    }
+  }
+}
+
+// custom "success" xpl button
+a.xpl-button--success,
+button.xpl-button--success {
+  --tw-bg-opacity: 1;
+  background-color: rgba(82, 235, 186, var(--tw-bg-opacity));
+  --tw-border-opacity: 1;
+  border-color: rgba(82, 235, 186, var(--tw-border-opacity));
+  --tw-text-opacity: 1;
+  color: rgba(255, 255, 255, var(--tw-text-opacity));
+
+  &:hover {
+    background-color: rgba(196, 255, 237, var(--tw-bg-opacity));
+    color: rgba(82, 235, 186, var(--tw-text-opacity));
+  }
+}
+
+h1 {
+  font-weight: 700;
+}
+
+button {
+  span {
+    width: 100%;
+    text-align: center;
+  }
+}
+
+xpl-icon {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 0.625rem;
+
+  &:last-child {
+    margin-right: 0;
+  }
+}
+
+/**
+ * Xpl Modal
+ */
+.xpl-modal {
+  // override bootstrap style to avoid showing dialog when closed
+  .xpl-modal--is-closed {
+    display: none;
+  }
+}
+
+/**
+ * Modal Backdrop
+ * This is used to ensure the backdrop is always on top of other elements
+ */
+.xpl-backdrop--fixed {
+  z-index: 1000;
+}
+
+/**
+ * Form utility classes
+ */
+.xpl-form-item,
+.bb-form-item {
+  margin-bottom: var(--xpl-size-spacing-16);
+}
+
+.bb-inline-form-item {
+  margin: 0 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  .xpl-select {
+    display: block;
+    min-width: 10rem;
+  }
+}
+
+.bb-form-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.5rem;
+}
+
+.bb-input-date-wrapper {
+  display: flex;
+}
+
+@media (max-width: 768px) {
+  .xpl-slideout {
+    .slideout--closed {
+      display: none;
+    }
+  }
+}
+
+.bb-button-dropdown-content {
+  width: min-content;
+  text-wrap: nowrap;
+}
+
+// override bootstrap style to avoid showing xpl-dropdown options incorreclty
+.modal.show .modal-dialog {
+  transform: none;
+}
+
+.bb-icon-text-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}

@@ -1,0 +1,413 @@
+name: new-deploy
+
+on:
+  push:
+    branches:
+      - main
+
+  workflow_dispatch:
+    inputs:
+      maintenance_flag:
+        description: "True → Maintenance Page; False → Normal Build"
+        required: false
+        default: "false"
+      jsm_graceful_exit:
+        type: choice
+        description: >-
+          Ignore JSM errors. Set to true to deploy even if JSM steps fail.
+        default: "false"
+        options:
+          - "false"
+          - "true"
+
+concurrency:
+  group: frontend-deploy-group
+  cancel-in-progress: false
+
+env:
+  # Internal variables
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # provided by github
+
+permissions:
+  packages: write
+  contents: read
+  id-token: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  publish-dev:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: "staging"
+    steps:
+      # Checkout the repo
+      - name: Check out code
+        uses: actions/checkout@v3
+
+      - uses: actions/setup-node@v3
+        with:
+          node-version: "lts/iron"
+          cache: "npm"
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v2
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          role-session-name: github-action
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Test S3 Access
+        run: aws s3 ls s3://${{ vars.S3_BUCKET_ID }}/
+
+      # Publish artifact
+      - name: Publish artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: brandbot-frontend
+          path: ${{ github.workspace }}
+
+      - name: Upload dist folder to S3
+        run: |
+          npm i -g npm@11.3.0
+          npm ci
+
+          # Environment variables (non-secrets) for the frontend build
+          export VUE_APP_API_URL=${{ vars.VUE_APP_API_URL }}
+          export VITE_APP_HEAP_ID=${{ vars.VITE_APP_HEAP_ID }}
+          export VUE_APP_AUTH_AUTHORIZE_URL=${{ vars.VUE_APP_AUTH_AUTHORIZE_URL }}
+          export VUE_APP_GROWTH_HUB_URL=${{ vars.VUE_APP_GROWTH_HUB_URL }}
+          export VUE_APP_FORMS_BASE_URL=${{ vars.VUE_APP_FORMS_BASE_URL }}
+          export VUE_APP_AUTH0_AUTHORIZE_URL=${{ vars.VUE_APP_AUTH0_AUTHORIZE_URL }}
+          export VUE_APP_INBOX_WEBSOCKET_BASE_URL=${{ vars.VUE_APP_INBOX_WEBSOCKET_BASE_URL }}
+          export VUE_APP_SENTRY_DSN=${{ vars.VUE_APP_SENTRY_DSN }}
+          export VUE_APP_GIT_BRANCH=${{ github.event.pull_request.head.ref }}
+          export VUE_APP_GIT_COMMIT_SHA=${{ github.event.pull_request.head.sha }}
+
+          # Secrets
+          export VUE_APP_INTERCOM_APP_ID=${{ secrets.VUE_APP_INTERCOM_APP_ID }}
+          export VUE_APP_RECAPTCHA_EMBED_SITE_KEY=${{ secrets.VUE_APP_RECAPTCHA_EMBED_SITE_KEY }}
+          export VUE_APP_RECAPTCHA_HOSTED_SITE_KEY=${{ secrets.VUE_APP_RECAPTCHA_HOSTED_SITE_KEY }}
+          export VUE_APP_PASSWORD_CLIENT_ID=${{ secrets.VUE_APP_PASSWORD_CLIENT_ID }}
+          export VUE_APP_PASSWORD_CLIENT_SECRET=${{ secrets.VUE_APP_PASSWORD_CLIENT_SECRET }}
+          export VUE_APP_AUTH_CLIENT_ID=${{ secrets.VUE_APP_AUTH_CLIENT_ID }}
+          export VUE_APP_CONFIG_CAT_SDK=${{ secrets.VUE_APP_CONFIG_CAT_SDK }}
+          export VUE_APP_AUTH0_CLIENT_ID=${{ secrets.VUE_APP_AUTH0_CLIENT_ID }}
+
+          MAIN_BRANCH="main"
+          MAIN_ZIP_FILE="$MAIN_BRANCH.zip"
+
+          echo "VUE_APP_API_URL=${VUE_APP_API_URL}"
+
+          rm -rf dist
+          npm run build:staging
+
+          # Maintenance build
+          MAINTENANCE_FLAG="${{ github.event.inputs.maintenance_flag }}"
+          if [[ "$MAINTENANCE_FLAG" == "true" ]]; then
+            echo "Building MAINTENANCE version - replacing index.html with maintenance page"
+            cp public/maintenance.html dist/index.html
+          else
+            echo "Building LIVE version"
+          fi
+
+          echo "Copying files to S3 bucket $MAIN_ZIP_FILE"
+          zip -r $MAIN_BRANCH.zip dist/
+          aws s3api put-object --bucket ${{ vars.S3_BUCKET_ID }} --key $MAIN_ZIP_FILE --body $MAIN_ZIP_FILE
+
+  publish-prod:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: "production"
+    steps:
+      # Checkout the repo
+      - name: Check out code
+        uses: actions/checkout@v3
+
+      - uses: actions/setup-node@v3
+        with:
+          node-version: "lts/iron"
+          cache: "npm"
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v2
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          role-session-name: github-action
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Test S3 Access
+        run: aws s3 ls s3://${{ vars.S3_BUCKET_ID }}/
+
+      - name: Upload dist folder to S3
+        run: |
+          npm i -g npm@11.3.0
+          npm ci
+
+          # Environment variables (non-secrets) for the frontend build
+          export VUE_APP_API_URL=${{ vars.VUE_APP_API_URL }}
+          export VITE_APP_HEAP_ID=${{ vars.VITE_APP_HEAP_ID }}
+          export VUE_APP_AUTH_AUTHORIZE_URL=${{ vars.VUE_APP_AUTH_AUTHORIZE_URL }}
+          export VUE_APP_GROWTH_HUB_URL=${{ vars.VUE_APP_GROWTH_HUB_URL }}
+          export VUE_APP_FORMS_BASE_URL=${{ vars.VUE_APP_FORMS_BASE_URL }}
+          export VUE_APP_AUTH0_AUTHORIZE_URL=${{ vars.VUE_APP_AUTH0_AUTHORIZE_URL }}
+          export VUE_APP_INBOX_WEBSOCKET_BASE_URL=${{ vars.VUE_APP_INBOX_WEBSOCKET_BASE_URL }}
+          export VUE_APP_SENTRY_DSN=${{ vars.VUE_APP_SENTRY_DSN }}
+          export VUE_APP_GIT_BRANCH=${{ github.event.pull_request.head.ref }}
+          export VUE_APP_GIT_COMMIT_SHA=${{ github.event.pull_request.head.sha }}
+
+          # Secrets
+          export VUE_APP_INTERCOM_APP_ID=${{ secrets.VUE_APP_INTERCOM_APP_ID }}
+          export VUE_APP_RECAPTCHA_EMBED_SITE_KEY=${{ secrets.VUE_APP_RECAPTCHA_EMBED_SITE_KEY }}
+          export VUE_APP_RECAPTCHA_HOSTED_SITE_KEY=${{ secrets.VUE_APP_RECAPTCHA_HOSTED_SITE_KEY }}
+          export VUE_APP_PASSWORD_CLIENT_ID=${{ secrets.VUE_APP_PASSWORD_CLIENT_ID }}
+          export VUE_APP_PASSWORD_CLIENT_SECRET=${{ secrets.VUE_APP_PASSWORD_CLIENT_SECRET }}
+          export VUE_APP_AUTH_CLIENT_ID=${{ secrets.VUE_APP_AUTH_CLIENT_ID }}
+          export VUE_APP_CONFIG_CAT_SDK=${{ secrets.VUE_APP_CONFIG_CAT_SDK }}
+          export VUE_APP_AUTH0_CLIENT_ID=${{ secrets.VUE_APP_AUTH0_CLIENT_ID }}
+
+          PROD_BRANCH="production"
+          PROD_ZIP_FILE="$PROD_BRANCH.zip"
+
+          echo "VUE_APP_API_URL=${VUE_APP_API_URL}"
+
+          rm -rf dist
+          npm run build
+
+          # Maintenance build
+          MAINTENANCE_FLAG="${{ github.event.inputs.maintenance_flag }}"
+          if [[ "$MAINTENANCE_FLAG" == "true" ]]; then
+            echo "Building MAINTENANCE version - replacing index.html with maintenance page"
+            cp public/maintenance.html dist/index.html
+          else
+            echo "Building LIVE version"
+          fi
+
+          echo "Copying files to S3 bucket $PROD_ZIP_FILE"
+          zip -r $PROD_BRANCH.zip dist/
+          aws s3api put-object --bucket ${{ vars.S3_BUCKET_ID }} --key $PROD_ZIP_FILE --body $PROD_ZIP_FILE
+
+  deploy-staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: "staging"
+    needs: publish-dev
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v3
+
+      - uses: actions/setup-node@v3
+        with:
+          node-version: "lts/iron"
+          cache: "npm"
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v2
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          role-session-name: github-action
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Deploy
+        run: |
+          echo "staging deploy"
+          echo ${{ secrets.SERVER_PATH }} | sed 's/./& /g'
+          echo ${{ secrets.DEPLOY_USER }} | sed 's/./& /g'
+
+          echo "Deploying with S3"
+          command_id=$(aws ssm send-command \
+            --document-name "AWS-RunShellScript" \
+            --instance-ids ${{ secrets.DEPLOY_SERVERS }} \
+            --parameters '{
+              "commands": [
+                "#!/usr/bin/env bash",
+                "set -e",
+                "cd ${{ secrets.SERVER_PATH }}",
+                "sudo -u ${{ secrets.DEPLOY_USER }} git fetch origin",
+                "sudo -u ${{ secrets.DEPLOY_USER }} git reset --hard origin/main",
+                "sudo -u ${{ secrets.DEPLOY_USER }} git checkout main",
+                "sudo -u ${{ secrets.DEPLOY_USER }} git pull",
+                "sudo -u ${{ secrets.DEPLOY_USER }} S3_BUCKET_ID=${{ vars.S3_BUCKET_ID }} bash deploy-main-s3.sh main"
+              ]
+            }' \
+            --query "Command.CommandId" \
+            --cloud-watch-output-config "CloudWatchOutputEnabled=true,CloudWatchLogGroupName=github-deployments" \
+            --output text)
+
+          sleep 120s
+
+          aws ssm wait command-executed \
+            --command-id $command_id \
+            --instance-id ${{ secrets.DEPLOY_SERVERS }} || echo "SSM command failed, continuing anyway"
+
+          command_output=$(aws ssm get-command-invocation \
+            --command-id $command_id \
+            --instance-id ${{ secrets.DEPLOY_SERVERS }} \
+            --query '{
+              "CommandId": CommandId,
+              "InstanceId": InstanceId,
+              "StandardOutputContent": StandardOutputContent,
+              "StandardErrorContent": StandardErrorContent,
+              "Status": Status
+            }' \
+            --output json)
+
+          echo "Outputting command result"...
+          command_id=$(echo "$command_output" | jq -r '.CommandId')
+          echo "Command ID: $command_id"
+          standard_output=$(echo "$command_output" | jq -r '.StandardOutputContent')
+          echo -e "$standard_output"
+          status=$(echo "$command_output" | jq -r '.Status')
+          echo "Status: $status"
+
+          # Throw a failed status if the command failed
+          if [ "$status" != "Success" ]; then
+            echo "Command failed"
+            standard_error=$(echo "$command_output" | jq -r '.StandardErrorContent')
+            echo -e "$standard_error"
+            exit 1
+          fi
+
+  deploy-prod:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: "production"
+    needs: [publish-prod, deploy-staging]
+    outputs:
+      health_check_url: ${{ steps.set-health-url.outputs.health_check_url }}
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v3
+
+      - uses: actions/setup-node@v3
+        with:
+          node-version: "lts/iron"
+          cache: "npm"
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v2
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          role-session-name: github-action
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Deploy
+        run: |
+          echo "production deploy"
+          echo ${{ secrets.SERVER_PATH }} | sed 's/./& /g'
+          echo ${{ secrets.DEPLOY_USER }} | sed 's/./& /g'
+          echo ${{ github.sha }} | sed 's/./& /g'
+          echo ${{ secrets.DEPLOY_SERVERS }} | sed 's/./& /g'
+
+          echo "Deploying with S3"
+          command_id=$(aws ssm send-command \
+            --document-name "AWS-RunShellScript" \
+            --instance-ids ${{ secrets.DEPLOY_SERVERS }} \
+            --parameters '{
+              "commands": [
+                "#!/usr/bin/env bash",
+                "set -e",
+                "cd ${{ secrets.SERVER_PATH }}",
+                "sudo -u ${{ secrets.DEPLOY_USER }} git fetch origin",
+                "sudo -u ${{ secrets.DEPLOY_USER }} git reset --hard ${{ github.sha }}",
+                "sudo -u ${{ secrets.DEPLOY_USER }} S3_BUCKET_ID=${{ vars.S3_BUCKET_ID }} bash deploy-main-s3.sh production"
+              ]
+            }' \
+            --query "Command.CommandId" \
+            --cloud-watch-output-config "CloudWatchOutputEnabled=true,CloudWatchLogGroupName=github-deployments" \
+            --output text)
+
+          sleep 120s
+
+          aws ssm wait command-executed \
+            --command-id $command_id \
+            --instance-id ${{ secrets.DEPLOY_SERVERS }} || echo "SSM command failed, continuing anyway"
+
+          command_output=$(aws ssm get-command-invocation \
+            --command-id $command_id \
+            --instance-id ${{ secrets.DEPLOY_SERVERS }} \
+            --query '{
+              "CommandId": CommandId,
+              "InstanceId": InstanceId,
+              "StandardOutputContent": StandardOutputContent,
+              "StandardErrorContent": StandardErrorContent,
+              "Status": Status
+            }' \
+            --output json)
+
+          echo "Outputting command result"...
+          command_id=$(echo "$command_output" | jq -r '.CommandId')
+          echo "Command ID: $command_id"
+          standard_output=$(echo "$command_output" | jq -r '.StandardOutputContent')
+          echo -e "$standard_output"
+          status=$(echo "$command_output" | jq -r '.Status')
+          echo "Status: $status"
+
+          # Throw a failed status if the command failed
+          if [ "$status" != "Success" ]; then
+            echo "Command failed"
+            standard_error=$(echo "$command_output" | jq -r '.StandardErrorContent')
+            echo -e "$standard_error"
+            exit 1
+          fi
+
+      - name: Expose health check URL for JSM proof
+        id: set-health-url
+        if: success()
+        shell: bash
+        run: |
+          # Static deploy has no probe in logs; optional repo variable for a public HTTPS check.
+          URL="${{ vars.HEALTH_CHECK_URL }}"
+          if [[ -z "$URL" ]]; then
+            echo "::notice::Set Actions variable HEALTH_CHECK_URL to a public HTTPS health URL for JSM proof (optional)."
+          fi
+          echo "health_check_url=$URL" >> "$GITHUB_OUTPUT"
+
+      - name: POST to LinearB Deployment API
+        env:
+          LINEARB_API_KEY: ${{ secrets.LINEARB_API_KEY }}
+        run: |
+          curl -f -X POST https://public-api.linearb.io/api/v1/deployments \
+            -H "X-API-KEY: $LINEARB_API_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{
+              "repo_url": "https://github.com/${{ github.repository }}.git",
+              "ref_name": "${{ github.sha }}"
+            }'
+
+          echo "Successfully notified LinearB Deployment API."
+
+  jsm-move-to-deploying:
+    needs: deploy-staging
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    uses: xplor/reusable/.github/workflows/jsm-change-request.yml@latest-jsm
+    with:
+      COMMAND: "move-to-deploying"
+      GRACEFUL_EXIT: ${{ github.event.inputs.jsm_graceful_exit || 'true' }}
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    secrets: inherit
+
+  jsm-move-to-deployed:
+    needs: [deploy-prod, jsm-move-to-deploying]
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    uses: xplor/reusable/.github/workflows/jsm-change-request.yml@latest-jsm
+    with:
+      COMMAND: "move-to-deployed"
+      GRACEFUL_EXIT: ${{ github.event.inputs.jsm_graceful_exit || 'true' }}
+      SKIP_CANCEL_OLDER_PENDING: "true"
+      CATCH_UP_MERGED_PR_LIMIT: "150"
+      PROOF_URL_LIST: |
+        ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        ${{ needs.deploy-prod.outputs.health_check_url }}
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    secrets: inherit

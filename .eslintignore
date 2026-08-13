@@ -1,0 +1,4 @@
+build/*.js
+config/*.js
+dist/*.js
+form-1.2.js

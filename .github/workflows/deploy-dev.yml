@@ -1,0 +1,238 @@
+name: deploy-dev
+
+on:
+  pull_request:
+  repository_dispatch:
+    types: [deploy-request]
+
+concurrency:
+  group: deploy-dev-group
+  cancel-in-progress: false
+
+env:
+  # Internal variables
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # provided by github
+  PR_BRANCH_NAME: ${{ github.event.pull_request.head.ref }} # The branch name of the PR
+  API_BRANCH_NAME: ${{ github.event.client_payload.branch_name }} # The branch name of brandbot-api
+
+  # Environment variables for the pipeline
+  S3_BUCKET_ID: ${{ vars.S3_BUCKET_ID }}
+  ENABLE_E2E_TESTS: ${{ vars.ENABLE_E2E_TESTS }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: "test"
+    permissions:
+      packages: write
+      contents: read
+      id-token: write
+      pull-requests: write
+    steps:
+      - name: Set Run Mode to remote
+        if: env.API_BRANCH_NAME != ''
+        run: |
+          echo "BRANCH_NAME=${{ env.API_BRANCH_NAME }}" >> $GITHUB_ENV
+          echo "MODE=remote" >> $GITHUB_ENV
+
+      - name: Set Run Mode to local
+        if: env.API_BRANCH_NAME == ''
+        run: |
+          echo "BRANCH_NAME=${{ env.PR_BRANCH_NAME }}" >> $GITHUB_ENV
+          echo "MODE=local" >> $GITHUB_ENV
+
+      - name: Check out PR code
+        if: env.API_BRANCH_NAME == ''
+        uses: actions/checkout@v4
+
+      - name: Check out Staging code
+        if: env.API_BRANCH_NAME != ''
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v3
+        with:
+          node-version: "lts/iron"
+          cache: "npm"
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v2
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          role-session-name: github-action
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Setup Github Env Variables
+        run: |
+          BRANCH="${{ env.BRANCH_NAME }}"
+          SAFE_BRANCH="${BRANCH//[\/._]/-}" # replace special characters with hyphens
+          SAFE_BRANCH="${SAFE_BRANCH,,}" # lowercase
+          ZIP_FILE="$SAFE_BRANCH.zip"
+          echo "SAFE_BRANCH=${SAFE_BRANCH}" >> $GITHUB_ENV
+          echo "ZIP_FILE=${ZIP_FILE}" >> $GITHUB_ENV
+
+      - name: Build and Upload to S3
+        run: |
+          TARGET_API_DIR="${{ secrets.SERVER_PATH }}/../api/$SAFE_BRANCH"
+
+          command_id=$(aws ssm send-command \
+            --document-name "AWS-RunShellScript" \
+            --instance-ids ${{ secrets.DEPLOY_SERVERS }} \
+            --parameters '{
+              "executionTimeout":["600"],
+              "commands": [
+                "#!/usr/bin/env bash",
+                "set -e",
+                "if [ ! -d '"$TARGET_API_DIR"' ]; then",
+                "  echo \"No API directory\"",
+                "fi"
+              ]
+            }' \
+            --query "Command.CommandId" \
+            --cloud-watch-output-config "CloudWatchOutputEnabled=true,CloudWatchLogGroupName=github-deployments" \
+            --output text)
+
+          sleep 10s
+
+          aws ssm wait command-executed \
+            --command-id $command_id \
+            --instance-id ${{ secrets.DEPLOY_SERVERS }}
+
+          command_output=$(aws ssm get-command-invocation \
+            --command-id $command_id \
+            --instance-id ${{ secrets.DEPLOY_SERVERS }} \
+            --query '{
+              "CommandId": CommandId,
+              "InstanceId": InstanceId,
+              "StandardOutputContent": StandardOutputContent,
+              "StandardErrorContent": StandardErrorContent,
+              "Status": Status
+            }' \
+            --output json)
+
+          status=$(echo "$command_output" | jq -r '.StandardOutputContent')
+
+          echo "Outputting command result"...
+          echo "$command_output"
+
+          if [[ "$status" == *"No API directory"* ]]; then
+            echo "No API directory"
+            VUE_APP_API_URL="https://api.staging.brndbot.net/api/"
+          else
+            echo "API directory found"
+            VUE_APP_API_URL="https://${SAFE_BRANCH}.api.test.brndbot.net/api/"
+          fi
+
+          echo "VUE_APP_API_URL=${VUE_APP_API_URL}"
+
+          # Environment variables (non-secrets) for the frontend build
+          export VUE_APP_API_URL=${VUE_APP_API_URL}
+          export VITE_APP_HEAP_ID=${{ vars.VITE_APP_HEAP_ID }}
+          export VUE_APP_AUTH_AUTHORIZE_URL=${{ vars.VUE_APP_AUTH_AUTHORIZE_URL }}
+          export VUE_APP_GROWTH_HUB_URL=${{ vars.VUE_APP_GROWTH_HUB_URL }}
+          export VUE_APP_AUTH0_AUTHORIZE_URL=${{ vars.VUE_APP_AUTH0_AUTHORIZE_URL }}
+          export VUE_APP_INBOX_WEBSOCKET_BASE_URL=${{ vars.VUE_APP_INBOX_WEBSOCKET_BASE_URL }}
+          export VUE_APP_SENTRY_DSN=${{ vars.VUE_APP_SENTRY_DSN }}
+          export VUE_APP_GIT_BRANCH=${{ github.event.pull_request.head.ref }}
+          export VUE_APP_GIT_COMMIT_SHA=${{ github.event.pull_request.head.sha }}
+
+          # Secrets
+          export VUE_APP_INTERCOM_APP_ID=${{ secrets.VUE_APP_INTERCOM_APP_ID }}
+          export VUE_APP_RECAPTCHA_EMBED_SITE_KEY=${{ secrets.VUE_APP_RECAPTCHA_EMBED_SITE_KEY }}
+          export VUE_APP_RECAPTCHA_HOSTED_SITE_KEY=${{ secrets.VUE_APP_RECAPTCHA_HOSTED_SITE_KEY }}
+          export VUE_APP_PASSWORD_CLIENT_ID=${{ secrets.VUE_APP_PASSWORD_CLIENT_ID }}
+          export VUE_APP_PASSWORD_CLIENT_SECRET=${{ secrets.VUE_APP_PASSWORD_CLIENT_SECRET }}
+          export VUE_APP_AUTH_CLIENT_ID=${{ secrets.VUE_APP_AUTH_CLIENT_ID }}
+          export VUE_APP_CONFIG_CAT_SDK=${{ secrets.VUE_APP_CONFIG_CAT_SDK }}
+          export VUE_APP_AUTH0_CLIENT_ID=${{ secrets.VUE_APP_AUTH0_CLIENT_ID }}
+
+          npm i -g npm@11.3.0
+          npm ci
+          NODE_ENV=staging npm run build:staging
+
+          echo "Copying files to S3 bucket $ZIP_FILE"
+          zip -r $SAFE_BRANCH.zip dist/
+          aws s3api put-object --bucket ${{ env.S3_BUCKET_ID }} --key $ZIP_FILE --body $ZIP_FILE
+
+      - name: Deploy Frontend
+        run: |
+          echo "Deploying with S3"
+          command_id=$(aws ssm send-command \
+            --document-name "AWS-RunShellScript" \
+            --instance-ids ${{ secrets.DEPLOY_SERVERS }} \
+            --parameters '{
+              "executionTimeout":["600"],
+              "commands": [
+                "#!/usr/bin/env bash",
+                "set -e",
+                "cd ${{ secrets.SERVER_PATH }}",
+                "sudo -u ${{ secrets.DEPLOY_USER }} git stash",
+                "sudo -u ${{ secrets.DEPLOY_USER }} git fetch origin",
+                "if [ ${{ env.MODE }} == 'local' ]; then",
+                  "sudo -u ${{ secrets.DEPLOY_USER }} git checkout ${{ env.BRANCH_NAME }}",
+                  "sudo -u ${{ secrets.DEPLOY_USER }} git reset --hard origin/${{ env.BRANCH_NAME }}",
+                "else",
+                  "sudo -u ${{ secrets.DEPLOY_USER }} git checkout main",
+                  "sudo -u ${{ secrets.DEPLOY_USER }} git pull origin main",
+                "fi",
+                "sudo -u ${{ secrets.DEPLOY_USER }} bash deploy-branch-s3.sh '"$SAFE_BRANCH"'"
+              ]
+            }' \
+            --query "Command.CommandId" \
+            --cloud-watch-output-config "CloudWatchOutputEnabled=true,CloudWatchLogGroupName=github-deployments" \
+            --output text)
+
+          sleep 120s
+
+          aws ssm wait command-executed \
+            --command-id $command_id \
+            --instance-id ${{ secrets.DEPLOY_SERVERS }} || echo "SSM command failed, continuing anyway"
+
+          command_output=$(aws ssm get-command-invocation \
+            --command-id $command_id \
+            --instance-id ${{ secrets.DEPLOY_SERVERS }} \
+            --query '{
+              "CommandId": CommandId,
+              "InstanceId": InstanceId,
+              "StandardOutputContent": StandardOutputContent,
+              "StandardErrorContent": StandardErrorContent,
+              "Status": Status
+            }' \
+            --output json)
+
+
+          echo "Outputting command result"...
+          command_id=$(echo "$command_output" | jq -r '.CommandId')
+          echo "Command ID: $command_id"
+          standard_output=$(echo "$command_output" | jq -r '.StandardOutputContent')
+          echo -e "$standard_output"
+          status=$(echo "$command_output" | jq -r '.Status')
+          echo "Status: $status"
+
+          # Throw a failed status if the command failed
+          if [ "$status" != "Success" ]; then
+            echo "Command failed"
+            standard_error=$(echo "$command_output" | jq -r '.StandardErrorContent')
+            echo -e "$standard_error"
+            exit 1
+          fi
+
+          DEPLOY_URL="https://${SAFE_BRANCH}.test.brandbot.cloud"
+          PR_NUMBER=${{ github.event.pull_request.number }}
+          DEPLOY_URL_COMMENT="✅ Successfully deployed branch ${{ env.BRANCH_NAME }} frontend to ${DEPLOY_URL}"
+          echo "$DEPLOY_URL_COMMENT"
+          DEPLOY_URL_COMMENT_EXISTS=$(gh pr view "$PR_NUMBER" --json comments \
+            --jq ".comments[].body" | grep -F "$DEPLOY_URL_COMMENT" || true)
+
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ] && [ -z "$DEPLOY_URL_COMMENT_EXISTS" ]; then
+            gh pr comment ${{ github.event.pull_request.number }} \
+              --body "$DEPLOY_URL_COMMENT"
+          fi
+
+      - name: Run End to End Tests
+        if: env.ENABLE_E2E_TESTS == 'true'
+        run: |
+          CYPRESS_BASE_URL="https://${SAFE_BRANCH}.test.brandbot.cloud"
+          CYPRESS_BASE_URL=$CYPRESS_BASE_URL npm run test:e2e:ci

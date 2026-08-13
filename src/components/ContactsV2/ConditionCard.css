@@ -1,0 +1,107 @@
+.condition-builder-card {
+  padding: 1rem;
+  background: #ffffff;
+  border: 1px solid var(--xpl-color-gray-400);
+  border-radius: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  xpl-divider {
+    margin: 0;
+    padding: 0;
+  }
+
+  .condition-card-header {
+    display: flex;
+    align-items: center;
+
+    .rule-title {
+      font-weight: 500;
+      font-size: 0.875rem;
+      display: inline-flex;
+      gap: 0.75rem;
+      align-items: center;
+
+      .category-name {
+        color: var(--xpl-color-gray-600);
+      }
+    }
+
+    .condition-card-actions {
+      margin-left: auto;
+      display: inline-flex;
+      gap: 0.5rem;
+    }
+  }
+
+  .uia-condition-steps {
+    --uia-field-label-height: 34px;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    align-items: start;
+    font-size: 0.875rem;
+
+    .uia-condition-row {
+      display: flex;
+      gap: 0.75rem;
+      width: 100%;
+      position: relative;
+      padding: 0.65rem 0 0.65rem 2rem;
+      box-sizing: border-box;
+
+      &::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1px;
+        height: 100%;
+        background: var(--xpl-color-gray-500);
+      }
+
+      &::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: var(--uia-field-label-height);
+        width: 1rem;
+        height: 1px;
+        background: var(--xpl-color-gray-500);
+      }
+
+      &:last-child::before {
+        height: var(--uia-field-label-height);
+      }
+    }
+
+    .uia-field-label {
+      font-weight: 500;
+      white-space: nowrap;
+      align-self: start;
+      padding-top: 0.8rem;
+      flex-shrink: 0;
+    }
+
+    .uia-field-controls {
+      white-space: nowrap;
+      align-self: start;
+      padding-top: 0.8rem;
+      min-width: 2rem;
+      margin-left: 0.25rem;
+      flex-shrink: 0;
+      xpl-button {
+        min-width: unset;
+      }
+    }
+
+    .uia-field-input {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.25rem 0.75rem;
+      align-items: center;
+      flex: 1;
+      min-width: 0;
+    }
+  }
+}

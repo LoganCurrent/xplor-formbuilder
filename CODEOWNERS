@@ -1,0 +1,11 @@
+# CODEOWNERS file
+
+# This file defines code ownership for different parts of the repository.
+
+# When a pull request is opened, GitHub will automatically request reviews from the code owners.
+
+# More info: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# All Vue components in the ContactsV2 directory
+
+/src/components/ContactsV2/ @PiyushKE @iamrghav @piyush-xplor

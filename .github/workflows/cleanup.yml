@@ -1,0 +1,116 @@
+name: cleanup
+
+on:
+  pull_request:
+    types: ['closed']
+  repository_dispatch:
+    types: [cleanup-request]
+
+env:
+  # Internal variables
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # provided by github
+  PR_BRANCH_NAME: ${{ github.event.pull_request.head.ref }} # The branch name of the PR
+  API_BRANCH_NAME: ${{ github.event.client_payload.branch_name }} # The branch name of brandbot-api
+
+  # Environment variables for the pipeline
+  S3_BUCKET_ID: ${{ vars.S3_BUCKET_ID }}
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    environment:
+      name: 'test'
+    permissions:
+      packages: write
+      contents: read
+      id-token: write
+    steps:
+      - name: Set Run Mode to remote
+        if: env.API_BRANCH_NAME != ''
+        run: |
+          echo "BRANCH_NAME=${{ env.API_BRANCH_NAME }}" >> $GITHUB_ENV
+          echo "MODE=remote" >> $GITHUB_ENV
+
+      - name: Set Run Mode to local
+        if: env.API_BRANCH_NAME == ''
+        run: |
+          echo "BRANCH_NAME=${{ env.PR_BRANCH_NAME }}" >> $GITHUB_ENV
+          echo "MODE=local" >> $GITHUB_ENV
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v2
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          role-session-name: github-action
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Setup Github Env Variables
+        run: |
+          BRANCH="${{ env.BRANCH_NAME }}"
+          SAFE_BRANCH="${BRANCH//[\/._]/-}" # replace special characters with hyphens
+          SAFE_BRANCH="${SAFE_BRANCH,,}" # lowercase
+          ZIP_FILE="$SAFE_BRANCH.zip"
+          echo "SAFE_BRANCH=${SAFE_BRANCH}" >> $GITHUB_ENV
+          echo "ZIP_FILE=${ZIP_FILE}" >> $GITHUB_ENV
+
+      - name: Delete zip file from S3
+        if: vars.ENABLE_CLEANUP == 'true'
+        run: |
+          echo "Deleting zip file from S3 for ${PR_BRANCH_NAME}"
+          aws s3api delete-object --bucket ${{ env.S3_BUCKET_ID }} --key $ZIP_FILE
+
+      - name: Delete branch deployment files
+        if: vars.ENABLE_CLEANUP == 'true'
+        run: |
+          DEPLOY_PATH="/home/ubuntu/frontend/${{ env.SAFE_BRANCH }}"
+          echo "Deleting branch deployment files from ${DEPLOY_PATH}"
+
+          command_id=$(aws ssm send-command \
+            --document-name "AWS-RunShellScript" \
+            --instance-ids ${{ secrets.DEPLOY_SERVERS }} \
+            --parameters '{
+              "executionTimeout":["600"],
+              "commands": [
+                "#!/usr/bin/env bash",
+                "set -e",
+                "sudo -u ${{ secrets.DEPLOY_USER }} rm -rf '"$DEPLOY_PATH"'"
+              ]
+            }' \
+            --query "Command.CommandId" \
+            --cloud-watch-output-config "CloudWatchOutputEnabled=true,CloudWatchLogGroupName=github-deployments" \
+            --output text)
+
+          aws ssm wait command-executed \
+            --command-id $command_id \
+            --instance-id ${{ secrets.DEPLOY_SERVERS }} || echo "SSM command failed, continuing anyway"
+
+          command_output=$(aws ssm get-command-invocation \
+            --command-id $command_id \
+            --instance-id ${{ secrets.DEPLOY_SERVERS }} \
+            --query '{
+              "CommandId": CommandId,
+              "InstanceId": InstanceId,
+              "StandardOutputContent": StandardOutputContent,
+              "StandardErrorContent": StandardErrorContent,
+              "Status": Status
+            }' \
+            --output json)
+
+          echo "Outputting command result"...
+          command_id=$(echo "$command_output" | jq -r '.CommandId')
+          echo "Command ID: $command_id"
+          standard_output=$(echo "$command_output" | jq -r '.StandardOutputContent')
+          echo -e "$standard_output"
+          status=$(echo "$command_output" | jq -r '.Status')
+          echo "Status: $status"
+
+          # Throw a failed status if the command failed
+          if [ "$status" != "Success" ]; then
+            echo "Command failed"
+            standard_error=$(echo "$command_output" | jq -r '.StandardErrorContent')
+            echo -e "$standard_error"
+            exit 1
+          fi
+
+          DEPLOY_URL="https://${SAFE_BRANCH}.test.brandbot.cloud"
+          echo "$DEPLOY_URL has been torn down successfully."

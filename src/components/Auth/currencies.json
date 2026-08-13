@@ -1,0 +1,1110 @@
+[
+  {
+    "currency": "US Dollar",
+    "code": "USD"
+  },
+  {
+    "currency": "Euro",
+    "code": "EUR"
+  },
+  {
+    "currency": "Pound Sterling",
+    "code": "GBP"
+  },
+  {
+    "currency": "Afghani",
+    "code": "AFN"
+  },
+  {
+    "currency": "Lek",
+    "code": "ALL"
+  },
+  {
+    "currency": "Algerian Dinar",
+    "code": "DZD"
+  },
+  {
+    "currency": "Kwanza",
+    "code": "AOA"
+  },
+  {
+    "currency": "East Caribbean Dollar",
+    "code": "XCD"
+  },
+  {
+    "currency": "Argentine Peso",
+    "code": "ARS"
+  },
+  {
+    "currency": "Armenian Dram",
+    "code": "AMD"
+  },
+  {
+    "currency": "Aruban Florin",
+    "code": "AWG"
+  },
+  {
+    "currency": "Australian Dollar",
+    "code": "AUD"
+  },
+  {
+    "currency": "Azerbaijanian Manat",
+    "code": "AZN"
+  },
+  {
+    "currency": "Bahamian Dollar",
+    "code": "BSD"
+  },
+  {
+    "currency": "Bahraini Dinar",
+    "code": "BHD"
+  },
+  {
+    "currency": "Taka",
+    "code": "BDT"
+  },
+  {
+    "currency": "Barbados Dollar",
+    "code": "BBD"
+  },
+  {
+    "currency": "Belarusian Ruble",
+    "code": "BYN"
+  },
+  {
+    "currency": "Belize Dollar",
+    "code": "BZD"
+  },
+  {
+    "currency": "CFA Franc BCEAO",
+    "code": "XOF"
+  },
+  {
+    "currency": "Bermudian Dollar",
+    "code": "BMD"
+  },
+  {
+    "currency": "Indian Rupee",
+    "code": "INR"
+  },
+  {
+    "currency": "Ngultrum",
+    "code": "BTN"
+  },
+  {
+    "currency": "Boliviano",
+    "code": "BOB"
+  },
+  {
+    "currency": "Mvdol",
+    "code": "BOV"
+  },
+  {
+    "currency": "Convertible Mark",
+    "code": "BAM"
+  },
+  {
+    "currency": "Pula",
+    "code": "BWP"
+  },
+  {
+    "currency": "Norwegian Krone",
+    "code": "NOK"
+  },
+  {
+    "currency": "Brazilian Real",
+    "code": "BRL"
+  },
+  {
+    "currency": "Brunei Dollar",
+    "code": "BND"
+  },
+  {
+    "currency": "Bulgarian Lev",
+    "code": "BGN"
+  },
+  {
+    "currency": "Burundi Franc",
+    "code": "BIF"
+  },
+  {
+    "currency": "Cabo Verde Escudo",
+    "code": "CVE"
+  },
+  {
+    "currency": "Riel",
+    "code": "KHR"
+  },
+  {
+    "currency": "CFA Franc BEAC",
+    "code": "XAF"
+  },
+  {
+    "currency": "Canadian Dollar",
+    "code": "CAD"
+  },
+  {
+    "currency": "Cayman Islands Dollar",
+    "code": "KYD"
+  },
+  {
+    "currency": "Chilean Peso",
+    "code": "CLP"
+  },
+  {
+    "currency": "Unidad de Fomento",
+    "code": "CLF"
+  },
+  {
+    "currency": "Yuan Renminbi",
+    "code": "CNY"
+  },
+  {
+    "currency": "Colombian Peso",
+    "code": "COP"
+  },
+  {
+    "currency": "Unidad de Valor Real",
+    "code": "COU"
+  },
+  {
+    "currency": "Comoro Franc",
+    "code": "KMF"
+  },
+  {
+    "currency": "Congolese Franc",
+    "code": "CDF"
+  },
+  {
+    "currency": "New Zealand Dollar",
+    "code": "NZD"
+  },
+  {
+    "currency": "Costa Rican Colon",
+    "code": "CRC"
+  },
+  {
+    "currency": "Cuban Peso",
+    "code": "CUP"
+  },
+  {
+    "currency": "Peso Convertible",
+    "code": "CUC"
+  },
+  {
+    "currency": "Netherlands Antillean Guilder",
+    "code": "ANG"
+  },
+  {
+    "currency": "Czech Koruna",
+    "code": "CZK"
+  },
+  {
+    "currency": "Danish Krone",
+    "code": "DKK"
+  },
+  {
+    "currency": "Djibouti Franc",
+    "code": "DJF"
+  },
+  {
+    "currency": "Dominican Peso",
+    "code": "DOP"
+  },
+  {
+    "currency": "Egyptian Pound",
+    "code": "EGP"
+  },
+  {
+    "currency": "El Salvador Colon",
+    "code": "SVC"
+  },
+  {
+    "currency": "Nakfa",
+    "code": "ERN"
+  },
+  {
+    "currency": "Ethiopian Birr",
+    "code": "ETB"
+  },
+  {
+    "currency": "Falkland Islands Pound",
+    "code": "FKP"
+  },
+  {
+    "currency": "Fiji Dollar",
+    "code": "FJD"
+  },
+  {
+    "currency": "CFP Franc",
+    "code": "XPF"
+  },
+  {
+    "currency": "Dalasi",
+    "code": "GMD"
+  },
+  {
+    "currency": "Lari",
+    "code": "GEL"
+  },
+  {
+    "currency": "Ghana Cedi",
+    "code": "GHS"
+  },
+  {
+    "currency": "Gibraltar Pound",
+    "code": "GIP"
+  },
+  {
+    "currency": "Quetzal",
+    "code": "GTQ"
+  },
+  {
+    "currency": "Guinea Franc",
+    "code": "GNF"
+  },
+  {
+    "currency": "Guyana Dollar",
+    "code": "GYD"
+  },
+  {
+    "currency": "Gourde",
+    "code": "HTG"
+  },
+  {
+    "currency": "Lempira",
+    "code": "HNL"
+  },
+  {
+    "currency": "Hong Kong Dollar",
+    "code": "HKD"
+  },
+  {
+    "currency": "Forint",
+    "code": "HUF"
+  },
+  {
+    "currency": "Iceland Krona",
+    "code": "ISK"
+  },
+  {
+    "currency": "Rupiah",
+    "code": "IDR"
+  },
+  {
+    "currency": "SDR (Special Drawing Right)",
+    "code": "XDR"
+  },
+  {
+    "currency": "Iranian Rial",
+    "code": "IRR"
+  },
+  {
+    "currency": "Iraqi Dinar",
+    "code": "IQD"
+  },
+  {
+    "currency": "New Israeli Sheqel",
+    "code": "ILS"
+  },
+  {
+    "currency": "Jamaican Dollar",
+    "code": "JMD"
+  },
+  {
+    "currency": "Yen",
+    "code": "JPY"
+  },
+  {
+    "currency": "Jordanian Dinar",
+    "code": "JOD"
+  },
+  {
+    "currency": "Tenge",
+    "code": "KZT"
+  },
+  {
+    "currency": "Kenyan Shilling",
+    "code": "KES"
+  },
+  {
+    "currency": "North Korean Won",
+    "code": "KPW"
+  },
+  {
+    "currency": "Won",
+    "code": "KRW"
+  },
+  {
+    "currency": "Kuwaiti Dinar",
+    "code": "KWD"
+  },
+  {
+    "currency": "Som",
+    "code": "KGS"
+  },
+  {
+    "currency": "Kip",
+    "code": "LAK"
+  },
+  {
+    "currency": "Lebanese Pound",
+    "code": "LBP"
+  },
+  {
+    "currency": "Loti",
+    "code": "LSL"
+  },
+  {
+    "currency": "Rand",
+    "code": "ZAR"
+  },
+  {
+    "currency": "Liberian Dollar",
+    "code": "LRD"
+  },
+  {
+    "currency": "Libyan Dinar",
+    "code": "LYD"
+  },
+  {
+    "currency": "Swiss Franc",
+    "code": "CHF"
+  },
+  {
+    "currency": "Pataca",
+    "code": "MOP"
+  },
+  {
+    "currency": "Denar",
+    "code": "MKD"
+  },
+  {
+    "currency": "Malagasy Ariary",
+    "code": "MGA"
+  },
+  {
+    "currency": "Malawi Kwacha",
+    "code": "MWK"
+  },
+  {
+    "currency": "Malaysian Ringgit",
+    "code": "MYR"
+  },
+  {
+    "currency": "Rufiyaa",
+    "code": "MVR"
+  },
+  {
+    "currency": "Ouguiya",
+    "code": "MRO"
+  },
+  {
+    "currency": "Mauritius Rupee",
+    "code": "MUR"
+  },
+  {
+    "currency": "ADB Unit of Account",
+    "code": "XUA"
+  },
+  {
+    "currency": "Mexican Peso",
+    "code": "MXN"
+  },
+  {
+    "currency": "Mexican Unidad de Inversion (UDI)",
+    "code": "MXV"
+  },
+  {
+    "currency": "Moldovan Leu",
+    "code": "MDL"
+  },
+  {
+    "currency": "Tugrik",
+    "code": "MNT"
+  },
+  {
+    "currency": "Moroccan Dirham",
+    "code": "MAD"
+  },
+  {
+    "currency": "Mozambique Metical",
+    "code": "MZN"
+  },
+  {
+    "currency": "Kyat",
+    "code": "MMK"
+  },
+  {
+    "currency": "Namibia Dollar",
+    "code": "NAD"
+  },
+  {
+    "currency": "Nepalese Rupee",
+    "code": "NPR"
+  },
+  {
+    "currency": "Cordoba Oro",
+    "code": "NIO"
+  },
+  {
+    "currency": "Naira",
+    "code": "NGN"
+  },
+  {
+    "currency": "Rial Omani",
+    "code": "OMR"
+  },
+  {
+    "currency": "Pakistan Rupee",
+    "code": "PKR"
+  },
+  {
+    "currency": "Balboa",
+    "code": "PAB"
+  },
+  {
+    "currency": "Kina",
+    "code": "PGK"
+  },
+  {
+    "currency": "Guarani",
+    "code": "PYG"
+  },
+  {
+    "currency": "Sol",
+    "code": "PEN"
+  },
+  {
+    "currency": "Philippine Peso",
+    "code": "PHP"
+  },
+  {
+    "currency": "Zloty",
+    "code": "PLN"
+  },
+  {
+    "currency": "Qatari Rial",
+    "code": "QAR"
+  },
+  {
+    "currency": "Romanian Leu",
+    "code": "RON"
+  },
+  {
+    "currency": "Russian Ruble",
+    "code": "RUB"
+  },
+  {
+    "currency": "Rwanda Franc",
+    "code": "RWF"
+  },
+  {
+    "currency": "Saint Helena Pound",
+    "code": "SHP"
+  },
+  {
+    "currency": "Tala",
+    "code": "WST"
+  },
+  {
+    "currency": "Dobra",
+    "code": "STD"
+  },
+  {
+    "currency": "Saudi Riyal",
+    "code": "SAR"
+  },
+  {
+    "currency": "Serbian Dinar",
+    "code": "RSD"
+  },
+  {
+    "currency": "Seychelles Rupee",
+    "code": "SCR"
+  },
+  {
+    "currency": "Leone",
+    "code": "SLL"
+  },
+  {
+    "currency": "Singapore Dollar",
+    "code": "SGD"
+  },
+  {
+    "currency": "Sucre",
+    "code": "XSU"
+  },
+  {
+    "currency": "Solomon Islands Dollar",
+    "code": "SBD"
+  },
+  {
+    "currency": "Somali Shilling",
+    "code": "SOS"
+  },
+  {
+    "currency": "South Sudanese Pound",
+    "code": "SSP"
+  },
+  {
+    "currency": "Sri Lanka Rupee",
+    "code": "LKR"
+  },
+  {
+    "currency": "Sudanese Pound",
+    "code": "SDG"
+  },
+  {
+    "currency": "Surinam Dollar",
+    "code": "SRD"
+  },
+  {
+    "currency": "Lilangeni",
+    "code": "SZL"
+  },
+  {
+    "currency": "Swedish Krona",
+    "code": "SEK"
+  },
+  {
+    "currency": "WIR Euro",
+    "code": "CHE"
+  },
+  {
+    "currency": "WIR Franc",
+    "code": "CHW"
+  },
+  {
+    "currency": "Syrian Pound",
+    "code": "SYP"
+  },
+  {
+    "currency": "New Taiwan Dollar",
+    "code": "TWD"
+  },
+  {
+    "currency": "Somoni",
+    "code": "TJS"
+  },
+  {
+    "currency": "Tanzanian Shilling",
+    "code": "TZS"
+  },
+  {
+    "currency": "Baht",
+    "code": "THB"
+  },
+  {
+    "currency": "Pa’anga",
+    "code": "TOP"
+  },
+  {
+    "currency": "Trinidad and Tobago Dollar",
+    "code": "TTD"
+  },
+  {
+    "currency": "Tunisian Dinar",
+    "code": "TND"
+  },
+  {
+    "currency": "Turkish Lira",
+    "code": "TRY"
+  },
+  {
+    "currency": "Turkmenistan New Manat",
+    "code": "TMT"
+  },
+  {
+    "currency": "Uganda Shilling",
+    "code": "UGX"
+  },
+  {
+    "currency": "Hryvnia",
+    "code": "UAH"
+  },
+  {
+    "currency": "UAE Dirham",
+    "code": "AED"
+  },
+  {
+    "currency": "Peso Uruguayo",
+    "code": "UYU"
+  },
+  {
+    "currency": "Uruguay Peso en Unidades Indexadas (URUIURUI)",
+    "code": "UYI"
+  },
+  {
+    "currency": "Uzbekistan Sum",
+    "code": "UZS"
+  },
+  {
+    "currency": "Vatu",
+    "code": "VUV"
+  },
+  {
+    "currency": "Bolívar",
+    "code": "VEF"
+  },
+  {
+    "currency": "Dong",
+    "code": "VND"
+  },
+  {
+    "currency": "Yemeni Rial",
+    "code": "YER"
+  },
+  {
+    "currency": "Zambian Kwacha",
+    "code": "ZMW"
+  },
+  {
+    "currency": "Zimbabwe Dollar",
+    "code": "ZWL"
+  },
+  {
+    "currency": "Afghani",
+    "code": "AFA"
+  },
+  {
+    "currency": "Markka",
+    "code": "FIM"
+  },
+  {
+    "currency": "Old Lek",
+    "code": "ALK"
+  },
+  {
+    "currency": "Andorran Peseta",
+    "code": "ADP"
+  },
+  {
+    "currency": "Spanish Peseta",
+    "code": "ESP"
+  },
+  {
+    "currency": "Kwanza",
+    "code": "AOK"
+  },
+  {
+    "currency": "New Kwanza",
+    "code": "AON"
+  },
+  {
+    "currency": "Kwanza Reajustado",
+    "code": "AOR"
+  },
+  {
+    "currency": "Austral",
+    "code": "ARA"
+  },
+  {
+    "currency": "Peso Argentino",
+    "code": "ARP"
+  },
+  {
+    "currency": "Peso",
+    "code": "ARY"
+  },
+  {
+    "currency": "Russian Ruble",
+    "code": "RUR"
+  },
+  {
+    "currency": "Schilling",
+    "code": "ATS"
+  },
+  {
+    "currency": "Azerbaijan Manat",
+    "code": "AYM"
+  },
+  {
+    "currency": "Azerbaijanian Manat",
+    "code": "AZM"
+  },
+  {
+    "currency": "Belarusian Ruble",
+    "code": "BYR"
+  },
+  {
+    "currency": "Belarusian Ruble",
+    "code": "BYB"
+  },
+  {
+    "currency": "Belgian Franc",
+    "code": "BEF"
+  },
+  {
+    "currency": "Financial Franc",
+    "code": "BEL"
+  },
+  {
+    "currency": "Peso boliviano",
+    "code": "BOP"
+  },
+  {
+    "currency": "Dinar",
+    "code": "BAD"
+  },
+  {
+    "currency": "Cruzeiro",
+    "code": "BRB"
+  },
+  {
+    "currency": "Cruzado",
+    "code": "BRC"
+  },
+  {
+    "currency": "Cruzeiro",
+    "code": "BRE"
+  },
+  {
+    "currency": "New Cruzado",
+    "code": "BRN"
+  },
+  {
+    "currency": "Cruzeiro Real",
+    "code": "BRR"
+  },
+  {
+    "currency": "Lev A/52",
+    "code": "BGJ"
+  },
+  {
+    "currency": "Lev A/62",
+    "code": "BGK"
+  },
+  {
+    "currency": "Lev",
+    "code": "BGL"
+  },
+  {
+    "currency": "Peoples Bank Dollar",
+    "code": "CNX"
+  },
+  {
+    "currency": "Croatian Dinar",
+    "code": "HRD"
+  },
+  {
+    "currency": "Croatian Kuna",
+    "code": "HRK"
+  },
+  {
+    "currency": "Cyprus Pound",
+    "code": "CYP"
+  },
+  {
+    "currency": "Krona A/53",
+    "code": "CSJ"
+  },
+  {
+    "currency": "Koruna",
+    "code": "CSK"
+  },
+  {
+    "currency": "Sucre",
+    "code": "ECS"
+  },
+  {
+    "currency": "Unidad de Valor Constante (UVC)",
+    "code": "ECV"
+  },
+  {
+    "currency": "Ekwele",
+    "code": "GQE"
+  },
+  {
+    "currency": "Kroon",
+    "code": "EEK"
+  },
+  {
+    "currency": "Georgian Coupon",
+    "code": "GEK"
+  },
+  {
+    "currency": "Mark der DDR",
+    "code": "DDM"
+  },
+  {
+    "currency": "Deutsche Mark",
+    "code": "DEM"
+  },
+  {
+    "currency": "Cedi",
+    "code": "GHC"
+  },
+  {
+    "currency": "Ghana Cedi",
+    "code": "GHP"
+  },
+  {
+    "currency": "Drachma",
+    "code": "GRD"
+  },
+  {
+    "currency": "Syli",
+    "code": "GNE"
+  },
+  {
+    "currency": "Syli",
+    "code": "GNS"
+  },
+  {
+    "currency": "Guinea Escudo",
+    "code": "GWE"
+  },
+  {
+    "currency": "Guinea-Bissau Peso",
+    "code": "GWP"
+  },
+  {
+    "currency": "Italian Lira",
+    "code": "ITL"
+  },
+  {
+    "currency": "Old Krona",
+    "code": "ISJ"
+  },
+  {
+    "currency": "Irish Pound",
+    "code": "IEP"
+  },
+  {
+    "currency": "Old Shekel",
+    "code": "ILR"
+  },
+  {
+    "currency": "Kip Pot Pol",
+    "code": "LAJ"
+  },
+  {
+    "currency": "Latvian Lats",
+    "code": "LVL"
+  },
+  {
+    "currency": "Latvian Ruble",
+    "code": "LVR"
+  },
+  {
+    "currency": "Maloti",
+    "code": "LSM"
+  },
+  {
+    "currency": "Financial Rand",
+    "code": "ZAL"
+  },
+  {
+    "currency": "Lithuanian Litas",
+    "code": "LTL"
+  },
+  {
+    "currency": "Talonas",
+    "code": "LTT"
+  },
+  {
+    "currency": "Luxembourg Convertible Franc",
+    "code": "LUC"
+  },
+  {
+    "currency": "Luxembourg Franc",
+    "code": "LUF"
+  },
+  {
+    "currency": "Luxembourg Financial Franc",
+    "code": "LUL"
+  },
+  {
+    "currency": "Malagasy Franc",
+    "code": "MGF"
+  },
+  {
+    "currency": "Maldive Rupee",
+    "code": "MVQ"
+  },
+  {
+    "currency": "Mali Franc",
+    "code": "MLF"
+  },
+  {
+    "currency": "Maltese Lira",
+    "code": "MTL"
+  },
+  {
+    "currency": "Maltese Pound",
+    "code": "MTP"
+  },
+  {
+    "currency": "Mexican Peso",
+    "code": "MXP"
+  },
+  {
+    "currency": "Mozambique Escudo",
+    "code": "MZE"
+  },
+  {
+    "currency": "Mozambique Metical",
+    "code": "MZM"
+  },
+  {
+    "currency": "Netherlands Guilder",
+    "code": "NLG"
+  },
+  {
+    "currency": "Cordoba",
+    "code": "NIC"
+  },
+  {
+    "currency": "Sol",
+    "code": "PEH"
+  },
+  {
+    "currency": "Inti",
+    "code": "PEI"
+  },
+  {
+    "currency": "Sol",
+    "code": "PES"
+  },
+  {
+    "currency": "Zloty",
+    "code": "PLZ"
+  },
+  {
+    "currency": "Portuguese Escudo",
+    "code": "PTE"
+  },
+  {
+    "currency": "Leu A/52",
+    "code": "ROK"
+  },
+  {
+    "currency": "Old Leu",
+    "code": "ROL"
+  },
+  {
+    "currency": "Serbian Dinar",
+    "code": "CSD"
+  },
+  {
+    "currency": "Slovak Koruna",
+    "code": "SKK"
+  },
+  {
+    "currency": "Tolar",
+    "code": "SIT"
+  },
+  {
+    "currency": "Rhodesian Dollar",
+    "code": "RHD"
+  },
+  {
+    "currency": "Spanish Peseta",
+    "code": "ESA"
+  },
+  {
+    "currency": "\"A\" Account (convertible Peseta Account)",
+    "code": "ESB"
+  },
+  {
+    "currency": "Sudanese Dinar",
+    "code": "SDD"
+  },
+  {
+    "currency": "Sudanese Pound",
+    "code": "SDP"
+  },
+  {
+    "currency": "Surinam Guilder",
+    "code": "SRG"
+  },
+  {
+    "currency": "WIR Franc (for electronic)",
+    "code": "CHC"
+  },
+  {
+    "currency": "Tajik Ruble",
+    "code": "TJR"
+  },
+  {
+    "currency": "Timor Escudo",
+    "code": "TPE"
+  },
+  {
+    "currency": "Old Turkish Lira",
+    "code": "TRL"
+  },
+  {
+    "currency": "Turkmenistan Manat",
+    "code": "TMM"
+  },
+  {
+    "currency": "Uganda Shilling",
+    "code": "UGS"
+  },
+  {
+    "currency": "Old Shilling",
+    "code": "UGW"
+  },
+  {
+    "currency": "Karbovanet",
+    "code": "UAK"
+  },
+  {
+    "currency": "Rouble",
+    "code": "SUR"
+  },
+  {
+    "currency": "Old Uruguay Peso",
+    "code": "UYN"
+  },
+  {
+    "currency": "Uruguayan Peso",
+    "code": "UYP"
+  },
+  {
+    "currency": "Bolivar",
+    "code": "VEB"
+  },
+  {
+    "currency": "Old Dong",
+    "code": "VNC"
+  },
+  {
+    "currency": "Yemeni Dinar",
+    "code": "YDD"
+  },
+  {
+    "currency": "New Yugoslavian Dinar",
+    "code": "YUD"
+  },
+  {
+    "currency": "New Dinar",
+    "code": "YUM"
+  },
+  {
+    "currency": "Yugoslavian Dinar",
+    "code": "YUN"
+  },
+  {
+    "currency": "New Zaire",
+    "code": "ZRN"
+  },
+  {
+    "currency": "Zaire",
+    "code": "ZRZ"
+  },
+  {
+    "currency": "Zambian Kwacha",
+    "code": "ZMK"
+  },
+  {
+    "currency": "Rhodesian Dollar",
+    "code": "ZWC"
+  },
+  {
+    "currency": "Zimbabwe Dollar",
+    "code": "ZWD"
+  }
+]

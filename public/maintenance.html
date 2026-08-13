@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>BrandBot</title>
+
+    <style>
+      body {
+        margin: 0;
+        height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        background: #f2f4f8;
+        font-family: sans-serif;
+        color: #333;
+      }
+
+      .banner {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 2rem;
+        max-width: 90vw;
+        padding: 1rem 2rem;
+        box-sizing: border-box;
+        text-align: left;
+      }
+
+      .banner img {
+        max-width: 160px;
+        width: 30vw;
+        height: auto;
+      }
+
+      h1 {
+        margin: 0 0 0.5rem;
+        font-size: clamp(1.5rem, 4vw, 2.25rem);
+      }
+      p {
+        margin: 0;
+        font-size: clamp(0.9rem, 2.5vw, 1.1rem);
+        line-height: 1.4;
+      }
+
+      @media (max-width: 480px) {
+        .banner {
+          flex-direction: column;
+          text-align: center;
+        }
+        .banner img {
+          width: 40vw;
+          max-width: 140px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="banner">
+      <img src="/static/xplor-logo.svg" alt="Xplor logo" />
+
+      <div class="msg">
+        <h1>Down for a quick tune-up</h1>
+        <p>
+          We’re performing maintenance and will be back soon. Feel free to grab
+          a coffee and try again soon!
+        </p>
+      </div>
+    </div>
+  </body>
+</html>

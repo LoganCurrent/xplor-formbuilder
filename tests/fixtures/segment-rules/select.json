@@ -1,0 +1,78 @@
+{
+  "fieldType": "select",
+  "description": "Radio select (type: radio) with option_id object",
+  "brandbot": {
+    "uuid": "UIA",
+    "frontend": true,
+    "vendor_condition_template_uuid": "tmpl-select-001",
+    "vendor_condition_template_version_uuid": "ver-select-001",
+    "steps": [
+      {
+        "type": "radio",
+        "step": 1,
+        "external_id": "membership_status",
+        "selected_option": {
+          "option_id": 3,
+          "name": "Active",
+          "value": "active"
+        }
+      }
+    ]
+  },
+  "xhb": {
+    "uuid": "tmpl-select-001",
+    "version_uuid": "ver-select-001",
+    "steps": [
+      {
+        "type": "radio",
+        "step": 1,
+        "external_id": "membership_status",
+        "selected_option": {
+          "option_id": 3,
+          "name": "Active",
+          "value": "active"
+        },
+        "metadata": {
+          "label": "Membership status"
+        }
+      }
+    ]
+  },
+  "xhbAfterLoadFromBrandbot": {
+    "uuid": "tmpl-select-001",
+    "version_uuid": "ver-select-001",
+    "steps": [
+      {
+        "type": "radio",
+        "step": 1,
+        "external_id": "membership_status",
+        "selected_option": {
+          "option_id": 3,
+          "name": "Active",
+          "value": "active"
+        }
+      }
+    ]
+  },
+  "brandbotAfterSaveFromXhb": {
+    "uuid": "UIA",
+    "frontend": true,
+    "vendor_condition_template_uuid": "tmpl-select-001",
+    "vendor_condition_template_version_uuid": "ver-select-001",
+    "steps": [
+      {
+        "type": "radio",
+        "step": 1,
+        "external_id": "membership_status",
+        "selected_option": {
+          "option_id": 3,
+          "name": "Active",
+          "value": "active"
+        },
+        "metadata": {
+          "label": "Membership status"
+        }
+      }
+    ]
+  }
+}

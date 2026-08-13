@@ -1,0 +1,54 @@
+name: Post PR to Teams
+
+on:
+  pull_request:
+    types: [opened]
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send PR notification to Teams
+        env:
+          TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_AUTHOR: ${{ github.actor }}
+          REPO: ${{ github.repository }}
+        run: |
+          # Build JSON payload with proper escaping
+          PAYLOAD=$(jq -n \
+            --arg title "$PR_TITLE" \
+            --arg url "$PR_URL" \
+            --arg author "$PR_AUTHOR" \
+            --arg repo "$REPO" \
+            '{
+              "@type": "MessageCard",
+              "@context": "http://schema.org/extensions",
+              "summary": ("New PR: " + $title),
+              "themeColor": "0076D7",
+              "title": ("🚀 " + $title),
+              "sections": [{
+                "facts": [
+                  { "name": "Repository", "value": $repo },
+                  { "name": "Author", "value": $author },
+                  { "name": "Link", "value": $url }
+                ],
+                "markdown": true
+              }],
+              "potentialAction": [{
+                "@type": "OpenUri",
+                "name": "View Pull Request",
+                "targets": [{ "os": "default", "uri": $url }]
+              }]
+            }')
+
+          # Send to Teams with error handling
+          curl --fail --silent --show-error \
+            --max-time 30 \
+            -H "Content-Type: application/json" \
+            -d "$PAYLOAD" \
+            "$TEAMS_WEBHOOK_URL"

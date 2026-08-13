@@ -1,0 +1,82 @@
+<template>
+  <div class="sidebar-inner" style="width: 100%">
+    <div class="bb-row" style="margin-bottom: 1.25rem">
+      <div class="bb-col" style="width: 8.33%">
+        <span class="step-circle">1</span>
+      </div>
+      <div style="width: 91.67%" class="v2__heading bb-col">
+        Do you want to find all contacts who are or are not staff members?
+      </div>
+    </div>
+
+    <div class="bb-row" style="margin-bottom: 2rem">
+      <div class="bb-col" style="margin-left: 8.33%">
+        <ApolloChoicelist
+          v-model="is_staff"
+          name="is_staff"
+          :choices="[
+            { label: 'Contacts who are staff members', value: true },
+            { label: 'Contacts who are not staff members', value: false },
+          ]"
+        />
+      </div>
+    </div>
+
+    <SidebarFooter
+      :save="saveProps"
+      :cancel="cancelProps"
+      v-if="$store.getters.featureFlags.newCustomAutomationSegment"
+    />
+    <BBForm v-else>
+      <BBFormItem>
+        <ApolloButton variant="primary" @click.stop="commitCondition"
+          >Save this condition</ApolloButton
+        >
+      </BBFormItem>
+    </BBForm>
+  </div>
+</template>
+<script>
+import EventBus from '@/event-bus';
+import SidebarFooter from '@/components/Contacts/ContactLists/Conditions/SidebarComponents/SidebarFooter.vue';
+
+export default {
+  props: ['condition', 'editedRule', 'enrollment', 'goalList', 'cancelProps'],
+  components: {
+    SidebarFooter,
+  },
+  computed: {
+    saveProps() {
+      return {
+        label: 'Save Condition',
+        isVisible: true,
+        onClick: this.commitCondition,
+      };
+    },
+  },
+  data() {
+    return {
+      is_staff: true,
+    };
+  },
+  created() {
+    if (this.editedRule) {
+      this.is_staff = this.editedRule.is_staff;
+    }
+  },
+  methods: {
+    commitCondition() {
+      const payload = {
+        condition: {
+          uuid: this.condition.uuid,
+          name: this.condition.name,
+          unique: this.condition.unique,
+        },
+        is_staff: this.is_staff,
+      };
+
+      EventBus.$emit('conditions_selection.commit', payload);
+    },
+  },
+};
+</script>

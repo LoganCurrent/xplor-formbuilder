@@ -1,0 +1,208 @@
+@import 'src/scss/global/_spacing.scss';
+@import 'src/scss/global/_new_main.scss';
+
+.optional-step-field-body {
+  .bool-form {
+    margin-top: $space-loose;
+  }
+
+  .option-body {
+    margin-top: 0;
+  }
+}
+
+.field-container {
+  margin-bottom: 28px;
+
+  .card-condition {
+    background-color: #ffffff;
+    border: solid 1px #d9e7f0;
+    box-shadow: none;
+    border-radius: 6px;
+    cursor: auto;
+
+    &:hover {
+      background-color: #fdfdfd;
+    }
+
+    .mb-10 {
+      margin-bottom: 10px;
+    }
+
+    .field-step {
+      height: 1.5rem;
+      width: 1.5rem;
+      background-color: $bb-color-blue-v2;
+      font-family: $primary-bb-font-family;
+      font-size: $base-font-size;
+      color: #ffffff;
+      border-radius: 50%;
+      text-align: center;
+      margin: $space-base-inline;
+    }
+
+    .field-body-text {
+      font-family: $primary-bb-font-family;
+      font-weight: 400;
+      font-size: $base-loose-font-size;
+      color: #00152a;
+      line-height: $loose-line-height;
+      margin-top: $space-loose;
+    }
+
+    .field-title {
+      font-family: $primary-bb-font-family;
+      font-weight: 700;
+      font-size: $base-font-size;
+      color: $base-color-black-v2;
+      line-height: $loose-medium-line-height;
+    }
+
+    .option-body {
+      margin-top: 0;
+    }
+
+    .body-col-2 {
+      margin-right: $space-base;
+    }
+
+    .option-body {
+      margin-top: 0;
+    }
+
+    .field-form {
+      margin-top: $space-loose;
+    }
+
+    .radio-btn {
+      margin-top: $space-extra-tight;
+      margin-bottom: $space-extra-tight;
+    }
+
+    .desc-label {
+      margin-left: 8px;
+      font-size: 12px !important;
+      color: #161e27;
+      font-weight: 400;
+      line-height: 20px;
+    }
+
+    .desc-text {
+      margin-bottom: 4px;
+    }
+  }
+}
+
+.field-container {
+  .card-condition {
+    .radio-btn {
+      margin-top: $space-extra-tight;
+      margin-bottom: $space-extra-tight;
+    }
+
+    .static {
+      display: block;
+    }
+
+    .relative {
+      margin-top: 24px;
+    }
+
+    .checks {
+      font-family: $primary-bb-font-family !important;
+      font-size: 12px;
+      line-height: 16px;
+      color: #39414a !important;
+      font-weight: 600;
+    }
+
+    .option-subbody {
+      padding-left: 26px;
+    }
+
+    .subtitle {
+      margin-bottom: 8px;
+    }
+  }
+}
+
+.field-container {
+  .card-condition {
+    .field-label-text {
+      display: block;
+    }
+
+    .radio-btn {
+      margin-top: $space-extra-tight;
+      margin-bottom: $space-extra-tight;
+    }
+
+    .option-body {
+      margin-top: 20px;
+    }
+
+    .specific-choice-item {
+      margin-bottom: 0;
+    }
+
+    .desc-text {
+      margin: 4px 0;
+    }
+
+    .max-width {
+      margin: 8px 0 8px 0;
+      width: 100% !important;
+    }
+
+    .more-summary {
+      font-size: 14px;
+      color: #617080;
+    }
+
+    .result {
+      margin-right: 8px;
+    }
+
+    .inner-field-padding {
+      padding-left: 24px;
+    }
+  }
+}
+
+.field-container {
+  .card-condition {
+    .field-title {
+      font-family: $primary-bb-font-family;
+      font-weight: 700;
+      font-size: $base-font-size;
+      color: $base-color-black-v2;
+      line-height: $loose-medium-line-height;
+    }
+
+    .field-body-text {
+      font-family: $primary-bb-font-family;
+      font-weight: 400;
+      font-size: $base-loose-font-size;
+      color: #00152a;
+      line-height: $loose-line-height;
+      margin-top: $space-loose;
+    }
+
+    .option-body {
+      margin-top: 0;
+    }
+
+    .radio-btn {
+      margin-top: $space-extra-tight;
+      margin-bottom: $space-extra-tight;
+    }
+
+    .bool-form {
+      margin-top: $space-loose;
+    }
+
+    .option-body {
+      margin-top: 0;
+    }
+  }
+}

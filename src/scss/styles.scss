@@ -1,0 +1,167 @@
+@import 'global/variables';
+@import 'global/fonts';
+@import 'global/main';
+@import 'global/tables';
+@import 'global/contact_lists';
+@import 'global/animations';
+@import 'global/conditions';
+
+$--color-primary: #6923f4;
+@import '@xplortech/apollo-core/css/style';
+@import 'global/xplor';
+body {
+  width: auto;
+}
+
+.xpl-button {
+  min-width: 40px;
+}
+
+.dg-container {
+  .dg-btn {
+    border-radius: 60px;
+    font-weight: 500;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+
+  #dg-input-elem {
+    border-width: 1px !important;
+    margin-bottom: 8px !important;
+  }
+
+  .dg-btn--ok {
+    background-color: #fefefe;
+    color: var(--xpl-color-action-primary-lm);
+    border-color: var(--xpl-color-action-primary-lm);
+  }
+
+  .dg-btn--cancel {
+    background-color: var(--xpl-color-action-primary-lm);
+  }
+}
+
+.bb-datatable {
+  border-radius: 6px;
+  border-spacing: 0;
+  border-collapse: separate;
+  border: 1px solid var(--xpl-color-gray-400);
+
+  thead {
+    color: rgba(153, 155, 168, var(--tw-text-opacity));
+
+    tr {
+      background-color: var(--xpl-color-gray-400);
+    }
+  }
+
+  tbody {
+    border-radius: 0 0 6px 6px;
+
+    tr:last-child {
+      border: 1px solid #e4e8ec var(--xpl-color-gray-400);
+      td:first-child {
+        border-bottom-left-radius: 6px;
+      }
+
+      td:last-child {
+        border-bottom-right-radius: 6px;
+      }
+    }
+  }
+}
+
+.flex-centered {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+// layout stuff migrated from element ---------
+.bb-container {
+  display: flex;
+  flex-direction: row;
+  flex: 1;
+  flex-basis: auto;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.bb-header {
+  padding: 0 1.25rem;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  background-color: #fff;
+  height: 3.75rem;
+}
+
+.bb-main {
+  background-color: var(--xpl-color-background-lm);
+  display: block;
+  flex: 1;
+  flex-basis: auto;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 20px;
+}
+
+.bb-aside {
+  background-color: var(--xpl-color-foreground-lm);
+  border-right: 1px solid rgb(229, 231, 235);
+  overflow: auto;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.bb-button-row {
+  display: flex;
+  gap: 1rem;
+}
+
+.bb-inline-block {
+  display: inline-block;
+}
+
+.bb-expand-first-child {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+}
+
+.bb-row {
+  position: relative;
+  box-sizing: border-box;
+
+  &::before,
+  &::after {
+    display: table;
+    content: '';
+    box-sizing: inherit;
+  }
+  &::after {
+    clear: both;
+  }
+}
+
+.bb-col {
+  float: left;
+  box-sizing: border-box;
+}
+
+.bb-toast-stack {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 99999;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-width: 24rem;
+}
+
+/* Override Apollo toast so multiple toasts stack instead of overlapping */
+.bb-toast-stack xpl-toast {
+  position: relative;
+  top: auto;
+  right: auto;
+}

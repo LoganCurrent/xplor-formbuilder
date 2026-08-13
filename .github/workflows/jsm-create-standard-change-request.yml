@@ -1,0 +1,32 @@
+# Canonical caller workflow — keep identical to xplor/reusable README-JSM.md
+# ("jsm-create-standard-change-request.yml full contents"). Regenerate from that snippet when JSM integration changes.
+#
+#Creates a standard change request in JSM when
+#  a PR is labeled with "Standard Change Request"
+#  and merged into the main branch.
+name: JSM Create Standard Change Request
+
+permissions:
+  pull-requests: write
+  contents: write
+  issues: write
+
+on:
+  pull_request:
+    types: [ closed ]
+    branches:
+      - main
+
+# Use cancel-in-progress: false here (same as jsm-check-pr-label). Duplicate closed-PR
+# webhooks can occur; cancelling an in-flight create leaves a merged PR without a JSM ticket.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  jsm-create-change-request:
+    if: github.event.pull_request.merged == true && contains(github.event.pull_request.labels.*.name, 'Standard Change Request')
+    uses: xplor/reusable/.github/workflows/jsm-change-request.yml@latest-jsm
+    with:
+      COMMAND: 'create-change-request'
+    secrets: inherit

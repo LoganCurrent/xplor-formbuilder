@@ -1,0 +1,62 @@
+@import 'src/scss/global/_variables.scss';
+@import 'src/scss/global/_spacing.scss';
+
+//Butttons
+
+.bb-white-btn-v2 {
+  color: $base-color-black-v2;
+  font-family: $primary-bb-font-family;
+  font-size: $base-loose-font-size;
+  font-weight: $base-font-weight;
+  letter-spacing: 0;
+  line-height: $loose-line-height;
+  padding: 8px 16px 8px 16px;
+  border: 1px solid #a6b2bf;
+  border-radius: 6px;
+  background-color: $base-color-white-v2;
+  cursor: pointer;
+}
+
+.bb-primary-ele {
+  min-width: 5rem;
+  background: var(--xpl-color-secondary-lm);
+  border: 1px solid var(--xpl-color-secondary-lm);
+  border-radius: 6px;
+  cursor: pointer;
+  color: #fff;
+  //font-family: 'Muli', sans-serif;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.43;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  padding-left: 1rem;
+  padding-right: 1rem;
+  outline: none;
+  text-align: center;
+  text-decoration: none;
+  transition: 0s;
+
+  &:hover {
+    background: linear-gradient(45deg, #3ab8ff 0%, #00cfff 100%);
+    background: -webkit-linear-gradient(45deg, #3ab8ff 0%, #00cfff 100%);
+    border-color: transparent;
+    color: $white-color;
+    text-decoration: none;
+  }
+
+  &:disabled,
+  &:disabled:hover {
+    cursor: not-allowed;
+    border-color: var(--xpl-color-secondary-bg-lm);
+    background: var(--xpl-color-secondary-bg-lm);
+  }
+
+  &.btn-sm {
+    border: 1px solid #55bef2;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    line-height: 1;
+    min-height: auto;
+  }
+}

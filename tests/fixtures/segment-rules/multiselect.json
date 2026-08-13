@@ -1,0 +1,78 @@
+{
+  "fieldType": "multiselect",
+  "description": "Multiselect with include operator; BrandBot {id,name} ↔ XHB {id,name,value}",
+  "brandbot": {
+    "uuid": "UIA",
+    "frontend": true,
+    "vendor_condition_template_uuid": "tmpl-multiselect-001",
+    "vendor_condition_template_version_uuid": "ver-multiselect-001",
+    "steps": [
+      {
+        "type": "multiselect",
+        "step": 1,
+        "external_id": "location_ids",
+        "selected_option": "include",
+        "selected_value": [
+          { "id": 42, "name": "Downtown Studio" },
+          { "id": 99, "name": "Uptown Studio" }
+        ]
+      }
+    ]
+  },
+  "xhb": {
+    "uuid": "tmpl-multiselect-001",
+    "version_uuid": "ver-multiselect-001",
+    "steps": [
+      {
+        "type": "multiselect",
+        "step": 1,
+        "external_id": "location_ids",
+        "selected_option": "include",
+        "selected_value": [
+          { "name": "Downtown Studio", "value": 42 },
+          { "name": "Uptown Studio", "value": 99 }
+        ],
+        "metadata": {
+          "api_url": "/vendor/locations"
+        }
+      }
+    ]
+  },
+  "xhbAfterLoadFromBrandbot": {
+    "uuid": "tmpl-multiselect-001",
+    "version_uuid": "ver-multiselect-001",
+    "steps": [
+      {
+        "type": "multiselect",
+        "step": 1,
+        "external_id": "location_ids",
+        "selected_option": "include",
+        "selected_value": [
+          { "id": 42, "name": "Downtown Studio", "value": 42 },
+          { "id": 99, "name": "Uptown Studio", "value": 99 }
+        ]
+      }
+    ]
+  },
+  "brandbotAfterSaveFromXhb": {
+    "uuid": "UIA",
+    "frontend": true,
+    "vendor_condition_template_uuid": "tmpl-multiselect-001",
+    "vendor_condition_template_version_uuid": "ver-multiselect-001",
+    "steps": [
+      {
+        "type": "multiselect",
+        "step": 1,
+        "external_id": "location_ids",
+        "selected_option": "include",
+        "selected_value": [
+          { "name": "Downtown Studio", "value": 42, "id": 42 },
+          { "name": "Uptown Studio", "value": 99, "id": 99 }
+        ],
+        "metadata": {
+          "api_url": "/vendor/locations"
+        }
+      }
+    ]
+  }
+}

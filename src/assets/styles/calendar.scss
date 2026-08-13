@@ -1,0 +1,268 @@
+// Flatpickr calendar overrides (non-scoped)
+.flatpickr-calendar.inline {
+  display: block;
+  max-width: 100% !important;
+  top: 0;
+  border-radius: 0;
+  border: 1px solid #f3f7f9;
+  border-top: none;
+  box-shadow: none;
+  font-size: 0.675rem;
+}
+
+.flatpickr-calendar.arrowTop:before,
+.flatpickr-calendar.arrowTop:after {
+  content: none;
+}
+
+// Calendar container and layout
+.calendar-container {
+  display: flex;
+  justify-content: flex-start;
+  align-items: flex-start;
+  padding: 0;
+  margin: 0;
+  padding-top: 4rem;
+}
+
+.marketing-calendar .marketing-calendar-body {
+  .calendar-container {
+    padding-top: 1rem;
+    height: auto;
+    min-height: calc(100vh - 12rem);
+  }
+
+  .calendar-picker {
+    position: relative;
+    height: auto;
+    min-height: 100%;
+  }
+
+  .calendar-inner {
+    padding: 1.5rem;
+    overflow-x: auto;
+    min-width: 0;
+  }
+
+  .email-table-container {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .xpl-table-container {
+    overflow-x: auto;
+  }
+
+  .xpl-table {
+    min-width: 960px;
+    table-layout: auto;
+
+    thead th,
+    .header-flex label,
+    .sort-icon {
+      white-space: nowrap;
+    }
+
+    .sort-icon {
+      flex-shrink: 0;
+    }
+
+    .name-text {
+      overflow: visible;
+      text-overflow: unset;
+      white-space: normal;
+      word-break: break-word;
+    }
+  }
+}
+
+.marketing-calendar {
+  .nav-subheader.button-only {
+    background: none;
+    border: none;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+    margin-top: 0.5rem;
+    padding-bottom: 0;
+    position: relative;
+  }
+
+  .main-item-list {
+    padding: 0 1.5rem;
+    margin: 0;
+  }
+
+  .main-item-list-inner {
+    margin-top: 0;
+    width: 100%;
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+  }
+}
+
+.calendar-picker {
+  margin-top: 1px;
+  height: 100vh;
+  background-color: #fff;
+  border-right: 1px solid rgb(229, 231, 235);
+  width: 17rem;
+  min-width: 17rem;
+  position: fixed;
+  z-index: 10;
+}
+
+.calendar-inner {
+  width: 100%;
+  padding-top: 1.5rem;
+  padding-left: calc(17rem + 1.5rem);
+  padding-right: 1.5rem;
+}
+
+// Calendar items and days
+.calendar-inner .calendar-item .day {
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1rem;
+  color: #697c86;
+  margin-bottom: 1rem;
+  margin-top: 1.5rem;
+}
+
+.calendar-inner .calendar-item:first-child .day {
+  margin-top: 0;
+}
+
+// Calendar cards
+.calendar-item .card {
+  cursor: pointer;
+  margin-bottom: 0.35rem;
+}
+
+.calendar-item .card.empty {
+  cursor: initial;
+  padding-left: 1rem;
+  padding-right: 1rem;
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+  background-color: #edf2f4;
+  border: solid 1px var(--xpl-color-gray-400);
+  box-shadow: none;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  color: #617080;
+}
+
+.calendar-item .card .card-body {
+  padding: 1rem;
+  display: flex;
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+
+.calendar-item .card .card-body.task {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+  align-items: center;
+}
+
+.calendar-item .card .card-body h6 {
+  margin-bottom: 0;
+}
+
+// Status indicators
+.calendar-item .card .card-body .status,
+.calendar-item .card .card-body .status img {
+  width: 1.5rem;
+  height: 1.5rem;
+  display: block;
+}
+
+// Details container
+.calendar-item .card .card-body .details-container {
+  display: flex;
+  justify-content: flex-start;
+  align-items: flex-start;
+  flex-direction: column;
+  flex-basis: 25rem;
+  flex-grow: 1;
+}
+
+.calendar-item .card .card-body .details-container .name {
+  display: flex;
+}
+
+.calendar-item .card .card-body .details-container .name h6 {
+  line-height: 1rem;
+}
+
+.calendar-item .card .card-body .details-container .name xpl-icon {
+  margin-left: 0.75rem;
+  color: var(--xpl-color-gray-400);
+}
+
+.calendar-item .card .card-body .details-container .name h6 {
+  color: rgb(76, 79, 82);
+}
+
+.calendar-item .card .card-body .details-container .details {
+  margin-top: 0.5rem;
+  margin-left: 0.875rem;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  color: rgb(132, 143, 153);
+  font-size: 0.75rem;
+}
+
+// Associated contact and assignee
+.calendar-item .card .card-body .associated {
+  flex-shrink: 0;
+  flex-grow: 0;
+  min-width: 10rem;
+  width: 10rem;
+  text-align: left;
+  margin-left: 5rem;
+  font-size: 0.875rem;
+  color: rgb(98, 98, 98);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calendar-item .card .card-body .assignee {
+  width: 1.5rem;
+  margin-left: 5rem;
+}
+
+.calendar-item .card .card-body .associated + .assignee {
+  margin-left: 5rem;
+}
+
+// Metrics
+.metrics {
+  margin-left: auto;
+  display: flex;
+  justify-content: flex-start;
+  align-items: flex-start;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  color: #868e96;
+  text-align: right;
+}
+
+.metrics .number {
+  text-align: right;
+  font-size: 1rem;
+  line-height: 1;
+  color: rgb(76, 79, 82);
+  display: block;
+  margin-bottom: 0.5rem;
+}
+
+.metrics .sent {
+  margin-right: 1.25rem;
+}
+
+.metrics .opens {
+  margin-right: 1.25rem;
+}

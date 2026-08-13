@@ -1,0 +1,4 @@
+routes:
+  - route: "index.html"
+    headers:
+       Cache-Control: "max-age=0"

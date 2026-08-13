@@ -1,0 +1,66 @@
+{
+  "fieldType": "count",
+  "description": "Numeric count with between operator (two values)",
+  "brandbot": {
+    "uuid": "UIA",
+    "frontend": true,
+    "vendor_condition_template_uuid": "tmpl-count-001",
+    "vendor_condition_template_version_uuid": "ver-count-001",
+    "steps": [
+      {
+        "type": "count",
+        "step": 1,
+        "external_id": "visit_count",
+        "selected_option": "between",
+        "selected_value": [2, 10]
+      }
+    ]
+  },
+  "xhb": {
+    "uuid": "tmpl-count-001",
+    "version_uuid": "ver-count-001",
+    "steps": [
+      {
+        "type": "count",
+        "step": 1,
+        "external_id": "visit_count",
+        "selected_option": "between",
+        "selected_value": [2, 10],
+        "metadata": {
+          "unit": "visits"
+        }
+      }
+    ]
+  },
+  "xhbAfterLoadFromBrandbot": {
+    "uuid": "tmpl-count-001",
+    "version_uuid": "ver-count-001",
+    "steps": [
+      {
+        "type": "count",
+        "step": 1,
+        "external_id": "visit_count",
+        "selected_option": "between",
+        "selected_value": [2, 10]
+      }
+    ]
+  },
+  "brandbotAfterSaveFromXhb": {
+    "uuid": "UIA",
+    "frontend": true,
+    "vendor_condition_template_uuid": "tmpl-count-001",
+    "vendor_condition_template_version_uuid": "ver-count-001",
+    "steps": [
+      {
+        "type": "count",
+        "step": 1,
+        "external_id": "visit_count",
+        "selected_option": "between",
+        "selected_value": [2, 10],
+        "metadata": {
+          "unit": "visits"
+        }
+      }
+    ]
+  }
+}

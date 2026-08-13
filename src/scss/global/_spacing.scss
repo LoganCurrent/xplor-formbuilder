@@ -1,0 +1,88 @@
+// 0
+.spacing-none {
+  padding: 0;
+}
+
+// 4
+.spacing-extra-tight {
+  padding: 0.25rem;
+}
+
+// 8
+.spacing-tight {
+  padding: 0.5rem;
+}
+
+// 12
+.spacing-base-tight {
+  padding: 0.75rem;
+}
+
+// 16
+.spacing-base {
+  padding: 1rem;
+}
+
+// 20
+.spacing-loose {
+  padding: 1.25rem;
+}
+
+// 32
+.spacing-extra-loose {
+  padding: 2rem;
+}
+
+// 40
+.spacing-mega-loose {
+  padding: 2.5rem;
+}
+
+// 64
+.spacing-ultra-loose {
+  padding: 4rem;
+}
+
+//Stacking vertical
+$space-stack-none: 0 0 0 0;
+$space-stack-extra-tight: 0 0 0.25rem 0;
+$space-stack-tight: 0 0 0.5rem 0;
+$space-stack-base-tight: 0 0 0.75rem 0;
+$space-stack-base: 0 0 1rem 0;
+$space-stack-loose: 0 0 1.25rem 0;
+$space-stack-loose-medium: 0 0 1.5rem 0;
+$space-stack-loose-large: 0 0 1.75rem 0;
+$space-stack-extra-loose: 0 0 2rem 0;
+$space-stack-mega-loose: 0 0 2.5rem 0;
+$space-stack-ultra-loose: 0 0 4rem 0;
+//Inset
+$space-inset-none: 0 0 0 0;
+$space-inset-extra-tight: 0.25rem 0.25rem 0.25rem 0.25rem;
+$space-inset-tight: 0.5rem 0.5rem 0.5rem 0.5rem;
+$space-inset-base-tight: 0.75rem 0.75rem 0.75rem 0.75rem;
+$space-inset-base: 1rem 1rem 1rem 1rem;
+$space-inset-loose: 1.25rem 1.25rem 1.25rem 1.25rem;
+$space-inset-extra-loose: 2rem 2rem 2rem 2rem;
+$space-inset-mega-loose: 2.5rem 2.5rem 2.5rem 2.5rem;
+$space-inset-ultra-loose: 4rem 4rem 4rem 4rem;
+//General Spacing
+$space-none: 0;
+$space-extra-tight: 0.25rem;
+$space-tight: 0.5rem;
+$space-base-tight: 0.75rem;
+$space-base: 1rem;
+$space-loose: 1.25rem;
+$space-loose-medium: 1.5rem;
+$space-extra-loose: 2rem;
+$space-mega-loose: 2.5rem;
+$space-ultra-loose: 4rem;
+//Inline Spacing
+$space-none-inline: 0;
+$space-extra-tight-inline: 0 0.25rem 0 0;
+$space-tight-inline: 0 0.5rem 0 0;
+$space-base-tight-inline: 0 0.75rem 0 0;
+$space-base-inline: 0 1rem 0 0;
+$space-loose-inline: 0 1.25rem 0 0;
+$space-extra-loose-inline: 0 2rem 0 0;
+$space-mega-loose-inline: 0 2.5rem 0 0;
+$space-ultra-loose-inline: 0 4rem 0 0;

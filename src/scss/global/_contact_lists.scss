@@ -1,0 +1,39 @@
+.contact-list {
+  padding-bottom: 3rem;
+}
+
+.list-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background-color: #ffffff;
+  padding-left: 1rem;
+  padding-right: 1rem;
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+  min-height: 3.375rem;
+  font-size: 1.5rem;
+  color: #414344;
+}
+
+.list-nav input {
+  border: none;
+  text-align: center;
+  outline: none;
+  width: calc(100% / 3);
+}
+
+.list-nav .go-back {
+  width: calc(100% / 3);
+}
+
+.list-nav .actions {
+  width: calc(100% / 3);
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.container-fluid {
+  padding: 2rem 4rem;
+}

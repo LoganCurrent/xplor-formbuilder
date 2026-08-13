@@ -1,0 +1,21 @@
+<html>
+<body></body>
+<script>
+  window.addEventListener("message", function (e) {
+    if (e.data.localStorage && window !== window.parent) {
+      try {
+        const l = JSON.parse(e.data.localStorage);
+        Object.keys(l).forEach(k => {
+          localStorage.setItem(k, l[k]);
+        });
+        window.parent.postMessage({"replaceByCanonicalUrl": true}, '*')
+      } catch (e) {
+        console.error(e);
+      }
+    }
+  }, false);
+  if (window !== window.parent) {
+    window.parent.postMessage({"iframeLoaded": true}, '*')
+  }
+</script>
+</html>

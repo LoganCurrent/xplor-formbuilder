@@ -1,0 +1,9 @@
+name: "feature branch deploy"
+on: push
+jobs:
+  run-updater:
+    runs-on: ubuntu-latest
+    steps:
+      - name: post branch name to staging hook
+        run: |
+          curl -X POST -H "Content-Type: application/json" -d "{\"branch\": \"$GITHUB_REF_NAME\"}" http://hook.staging.brandbot.cloud/payload

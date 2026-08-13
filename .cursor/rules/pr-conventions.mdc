@@ -1,0 +1,41 @@
+---
+description: PR conventions — [BBNA-XXX] titles and required JSM labels
+alwaysApply: true
+---
+
+# Pull request conventions
+
+## Title / commit subject
+
+- Prefer Linear issue id: `[BBNA-123] Short description`
+- If no Linear issue: `[BBNA-000] Short description`
+- Do **not** omit the bracketed prefix
+
+```text
+✅ [BBNA-194] Export ConditionsApiTransport types from @xplortech/xhb-embed
+✅ [BBNA-000] Sync package-lock.json name and version to 0.1.2
+❌ Sync package-lock.json to 0.1.2
+```
+
+## Required JSM label (every PR)
+
+CI (`.github/workflows/jsm-check-pr-label.yml`) requires **exactly one** of:
+
+| Label | When to use |
+|-------|-------------|
+| `Skip JSM` | Default for most PRs (docs, tooling, lockfile, non-prod-impact). |
+| `Standard Change Request` | Changes that should create a JSM standard change on merge to `main` (deployable / production-impacting work). |
+
+When creating a PR with `gh pr create`, always pass a label, e.g.:
+
+```sh
+gh pr create --label "Skip JSM" --title "[BBNA-000] …" --body "…"
+# or
+gh pr create --label "Standard Change Request" --title "[BBNA-123] …" --body "…"
+```
+
+If a PR was opened without a label, add one immediately:
+
+```sh
+gh pr edit <n> --add-label "Skip JSM"
+```

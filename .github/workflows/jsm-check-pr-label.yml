@@ -1,0 +1,26 @@
+# Canonical caller workflow — keep identical to xplor/reusable README-JSM.md
+# ("jsm-check-pr-label.yml full contents"). Regenerate from that snippet when JSM integration changes.
+#
+# It ensures that either a "Standard Change Request" or "Skip JSM" label is present.
+# Scope to the same base branch(es) as merge-triggered JSM create (e.g. main only),
+# so feature PRs to other branches are not forced to add labels when no ticket is created.
+name: JSM Check PR Label
+
+permissions:
+  pull-requests: read
+  contents: read
+
+on:
+  pull_request:
+    types: [ opened, synchronize, labeled, unlabeled ]
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  jsm-check-pr-label:
+    uses: xplor/reusable/.github/workflows/jsm-check-pr-label.yml@latest-jsm
+    secrets: inherit
