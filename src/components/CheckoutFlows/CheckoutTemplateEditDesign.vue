@@ -21,88 +21,34 @@
             </div>
           </div>
           <div class="modal-body">
-            <div class="bb-container modal-container">
-              <aside class="bb-aside side-width">
-                <BBForm @submit.prevent>
-                  <div v-for="field in fieldsComputed" :key="field.order">
-                    <hr v-if="field.type === 'divider'" />
-                    <BBFormItem v-if="field.type !== 'divider'">
-                      <label>{{ field.label }}</label>
-
-                      <ApolloInput
-                        type="number"
-                        v-model.number="formFields[field.key]"
-                        :placeholder="field.placeholder"
-                        v-if="field.type === 'number'"
-                        style="width: 100%"
-                        @change="validateField($event, field)"
-                        :error="fieldErrors[field.key]"
-                      />
-
-                      <ApolloInput
-                        type="text"
-                        v-model="formFields[field.key]"
-                        :placeholder="field.placeholder"
-                        v-if="field.type === 'text'"
-                        style="width: 100%"
-                        @change="validateField($event, field)"
-                        :error="fieldErrors[field.key]"
-                      />
-
-                      <ApolloInput
-                        multiline
-                        v-model="formFields[field.key]"
-                        :placeholder="field.placeholder"
-                        v-if="field.type === 'long-text'"
-                        style="width: 100%"
-                        @change="validateField($event, field)"
-                        :error="fieldErrors[field.key]"
-                      />
-
-                      <ApolloSelect
-                        v-model="formFields[field.key]"
-                        :placeholder="field.placeholder"
-                        v-if="field.type === 'font-family'"
-                        style="width: 100%"
-                        @change="validateField($event, field)"
-                        :choices="fontChoices"
-                        :error="fieldErrors[field.key]"
-                      />
-
-                      <ApolloInputFile
-                        :ref="fields.key"
-                        accept="image/*"
-                        :data="{ key: field.key }"
-                        :http-request="changeLogo"
-                        v-if="field.type === 'image'"
-                        @change="validateField($event, field)"
-                        :error="fieldErrors[field.key]"
-                      >
-                        <ApolloButton size="sm" variant="secondary"
-                          >Change Image</ApolloButton
-                        >
-                      </ApolloInputFile>
-
-                      <div>
-                        <ApolloInputColor
-                          size="medium"
-                          show-alpha
-                          v-model="formFields[field.key]"
-                          v-if="field.type === 'color'"
-                          @change="validateField($event, field)"
-                          :error="fieldErrors[field.key]"
-                        />
-                      </div>
-                      <div class="display-caption subdued">
-                        {{ field.helper }}
-                      </div>
-                    </BBFormItem>
-                  </div>
-                </BBForm>
+            <div
+              class="bb-container modal-container"
+              :class="{ 'visual-editor': isVisualEditorEnabled }"
+            >
+              <aside
+                v-if="isVisualEditorEnabled"
+                class="bb-aside palette-col"
+              >
+                <LandingPageDesignPalette
+                  :armed-type="armedBlockType"
+                  @drag-start="onPaletteDragStart"
+                  @arm="onPaletteArm"
+                />
+              </aside>
+              <aside v-else class="bb-aside side-width">
+                <LandingPageChromeFields
+                  :fields="fieldsComputed"
+                  :form-fields="formFields"
+                  :field-errors="fieldErrors"
+                  :font-choices="fontChoices"
+                  @validate="validateField"
+                  @upload="changeLogo"
+                  @clear-image="clearImage"
+                />
               </aside>
               <main class="bb-main">
                 <div class="heading">Preview</div>
-                <div class="preview">
+                <div class="preview" ref="previewWrap">
                   <div class="browser-container">
                     <div class="circles">
                       <div class="circle"></div>
@@ -116,14 +62,59 @@
                       <div class="circle"></div>
                     </div>
                   </div>
-                  <iframe
-                    id="iframe"
-                    src=""
-                    class="preview-rendering"
-                    height="100vh"
-                  ></iframe>
+                  <LandingPageDesignCanvas
+                    v-if="isVisualEditorEnabled"
+                    :layout="pageLayout"
+                    :checkoutflow="checkoutflow"
+                    :chrome="formFields"
+                    :selected-block-id="selectedBlockId"
+                    :armed-type="armedBlockType"
+                    :dragging-type="draggingType"
+                    :page-copy="pageCopy"
+                    @select="selectedBlockId = $event"
+                    @drop="onCanvasDrop"
+                    @move="onCanvasMove"
+                    @remove-block="onCanvasRemoveBlock"
+                    @cancel-place="onPaletteDragEnd"
+                    @update-text="onCanvasTextUpdate"
+                    @update-setting="onCanvasSettingUpdate"
+                  />
+                  <div v-else class="iframe-wrap">
+                    <iframe
+                      id="iframe"
+                      ref="previewIframe"
+                      src=""
+                      class="preview-rendering"
+                      height="100vh"
+                    ></iframe>
+                  </div>
                 </div>
               </main>
+              <aside
+                v-if="isVisualEditorEnabled"
+                class="bb-aside inspector-col"
+              >
+                <LandingPageDesignInspector
+                  :selected-block="selectedBlock"
+                  :page-font="formFields['key-page-font-family']"
+                  :page-copy="pageCopy"
+                  @update-props="onBlockPropsUpdate"
+                  @update-setting="onCanvasSettingUpdate"
+                  @remove="onRemoveSelectedBlock"
+                  @upload-image="onBlockImageUpload"
+                  @close="selectedBlockId = null"
+                >
+                  <LandingPageChromeFields
+                    :fields="fieldsComputed"
+                    :form-fields="formFields"
+                    :field-errors="fieldErrors"
+                    :font-choices="fontChoices"
+                    @validate="validateField"
+                    @upload="changeLogo"
+                    @clear-image="clearImage"
+                  />
+                </LandingPageDesignInspector>
+              </aside>
             </div>
           </div>
         </div>
@@ -137,9 +128,38 @@ import EventBus from '@/event-bus';
 import * as api from '@/api';
 import Fonts from '@/values/fonts';
 import updateLandingPageURL from '@/utils/updateLandingPageURL';
+import LandingPageChromeFields from './LandingPageChromeFields.vue';
+import LandingPageDesignCanvas from './LandingPageDesignCanvas.vue';
+import LandingPageDesignInspector from './LandingPageDesignInspector.vue';
+import LandingPageDesignPalette from './LandingPageDesignPalette.vue';
+import {
+  PAGE_LAYOUT_TEMPLATE_KEY,
+  canDropInColumn,
+  createCustomBlock,
+  createDefaultLayout,
+  ensureRequiredSystemBlocks,
+  findBlock,
+  insertBlockAfter,
+  isCustomBlockType,
+  moveBlockAfter,
+  parsePageLayout,
+  removeBlock,
+  stringifyPageLayout,
+  updateBlockProps,
+} from '@/utils/landingPageLayout';
+import {
+  editorMessage,
+  isRuntimeMessage,
+} from '@/utils/landingPageEditorProtocol';
 
 export default {
   props: ['checkoutflow', 'template'],
+  components: {
+    LandingPageChromeFields,
+    LandingPageDesignPalette,
+    LandingPageDesignInspector,
+    LandingPageDesignCanvas,
+  },
   data() {
     return {
       advanced: false,
@@ -168,10 +188,25 @@ export default {
           },
         ],
         color: [{ message: 'required', validator: (value) => !!value }],
-        image: [{ message: 'required', validator: (value) => !!value }],
+        image: [],
       },
       fieldErrors: {},
       formFields: {},
+      pageLayout: createDefaultLayout(),
+      selectedBlockId: null,
+      armedBlockType: null,
+      draggingType: null,
+      dropSlots: [],
+      activeDropAfterId: undefined,
+      iframeReady: false,
+      pageCopy: {
+        name: '',
+        description: '',
+        button_text: '',
+        button_color: '',
+        email: '',
+        phone: '',
+      },
     };
   },
   created() {
@@ -218,6 +253,36 @@ export default {
         }
       }
     }
+
+    const parsedLayout = parsePageLayout(
+      this.formFields[PAGE_LAYOUT_TEMPLATE_KEY]
+    );
+    this.pageLayout = parsedLayout || createDefaultLayout();
+    if (this.isVisualEditorEnabled || parsedLayout) {
+      this.formFields[PAGE_LAYOUT_TEMPLATE_KEY] = stringifyPageLayout(
+        this.pageLayout
+      );
+    }
+
+    const savedSettings = this.checkoutflow.settings || {};
+    this.pageCopy = {
+      name: savedSettings.name || '',
+      description: savedSettings.description || '',
+      button_text: savedSettings.button_text || '',
+      button_color: savedSettings.button_color || '',
+      email: savedSettings.email || '',
+      phone: savedSettings.phone || '',
+    };
+  },
+  mounted() {
+    window.addEventListener('message', this.onRuntimeMessage);
+    window.addEventListener('dragend', this.onPaletteDragEnd);
+    window.addEventListener('keydown', this.onEditorShortcut);
+  },
+  beforeUnmount() {
+    window.removeEventListener('message', this.onRuntimeMessage);
+    window.removeEventListener('dragend', this.onPaletteDragEnd);
+    window.removeEventListener('keydown', this.onEditorShortcut);
   },
   computed: {
     allFieldsValid() {
@@ -245,11 +310,21 @@ export default {
       return null;
     },
     fieldsComputed() {
-      if (!this.advanced) {
-        return this.fields.filter((f) => !f.advanced);
-      }
-
-      return this.fields;
+      const list = this.fields || [];
+      const visible = this.advanced
+        ? list
+        : list.filter((f) => !f.advanced);
+      return visible.filter(
+        (f) => f.key !== PAGE_LAYOUT_TEMPLATE_KEY
+      );
+    },
+    isVisualEditorEnabled() {
+      return (
+        this.$store.getters.featureFlags.landingPageVisualEditor === true
+      );
+    },
+    selectedBlock() {
+      return findBlock(this.pageLayout, this.selectedBlockId);
     },
   },
   methods: {
@@ -270,6 +345,9 @@ export default {
       this.advanced = !this.advanced;
     },
     fieldEdited: _.debounce(function customFunction() {
+      if (this.isVisualEditorEnabled) {
+        return;
+      }
       const payload = {
         settings: {
           template: this.formFields,
@@ -285,6 +363,221 @@ export default {
           this.$message({ type: 'error', message: err });
         });
     }, 200),
+    syncLayoutIntoFormFields() {
+      if (!this.isVisualEditorEnabled) {
+        return;
+      }
+      this.formFields = {
+        ...this.formFields,
+        [PAGE_LAYOUT_TEMPLATE_KEY]: stringifyPageLayout(this.pageLayout),
+      };
+    },
+    postToIframe(message) {
+      if (this.isVisualEditorEnabled) {
+        return;
+      }
+      const iframe = this.$refs.previewIframe || document.getElementById('iframe');
+      if (typeof iframe?.contentWindow?.postMessage !== 'function') {
+        return;
+      }
+      iframe.contentWindow.postMessage(message, '*');
+    },
+    sendLayoutToIframe() {
+      if (!this.isVisualEditorEnabled) {
+        return;
+      }
+      this.postToIframe(
+        editorMessage('init', { layout: this.pageLayout })
+      );
+      this.postToIframe(
+        editorMessage('setLayout', { layout: this.pageLayout })
+      );
+      if (this.selectedBlockId) {
+        this.postToIframe(
+          editorMessage('select', { id: this.selectedBlockId })
+        );
+      }
+    },
+    onRuntimeMessage(event) {
+      if (!this.isVisualEditorEnabled || !isRuntimeMessage(event.data)) {
+        return;
+      }
+      const data = event.data;
+      if (data.type === 'ready') {
+        this.iframeReady = true;
+        this.sendLayoutToIframe();
+        return;
+      }
+      if (data.type === 'select') {
+        this.selectedBlockId = data.id || null;
+        return;
+      }
+      if (data.type === 'slots') {
+        this.dropSlots = data.slots || [];
+        return;
+      }
+      if (data.type === 'drop') {
+        const type = this.draggingType || this.armedBlockType;
+        if (type && isCustomBlockType(type)) {
+          this.insertAt(data.afterId == null ? null : data.afterId, type);
+        }
+        this.armedBlockType = null;
+        this.draggingType = null;
+      }
+    },
+    insertAt(afterId, type, columnTarget) {
+      if (columnTarget && !canDropInColumn(type)) {
+        return;
+      }
+      const block = createCustomBlock(type);
+      this.pageLayout = insertBlockAfter(
+        this.pageLayout,
+        afterId,
+        block,
+        columnTarget
+      );
+      this.selectedBlockId = block.id;
+      this.armedBlockType = null;
+      this.draggingType = null;
+    },
+    onCanvasDrop({ afterId, type, parentId, columnIndex }) {
+      const columnTarget =
+        parentId != null ? { parentId, columnIndex } : null;
+      if (type && isCustomBlockType(type)) {
+        this.insertAt(afterId, type, columnTarget);
+      }
+      this.onPaletteDragEnd();
+    },
+    onCanvasMove({ id, afterId, parentId, columnIndex }) {
+      const columnTarget =
+        parentId != null ? { parentId, columnIndex } : null;
+      this.pageLayout = moveBlockAfter(
+        this.pageLayout,
+        id,
+        afterId,
+        columnTarget
+      );
+      this.selectedBlockId = id;
+    },
+    onCanvasRemoveBlock(id) {
+      this.pageLayout = ensureRequiredSystemBlocks(
+        removeBlock(this.pageLayout, id)
+      );
+      if (this.selectedBlockId === id) {
+        this.selectedBlockId = null;
+      }
+    },
+    onCanvasTextUpdate({ id, text }) {
+      this.selectedBlockId = id;
+      this.pageLayout = updateBlockProps(this.pageLayout, id, { text });
+    },
+    onCanvasSettingUpdate({ key, value }) {
+      this.pageCopy = {
+        ...this.pageCopy,
+        [key]: value,
+      };
+    },
+    onPaletteArm(type) {
+      this.armedBlockType =
+        this.armedBlockType === type ? null : type;
+    },
+    onEditorShortcut(event) {
+      if (event.key !== 'Escape') {
+        return;
+      }
+      if (!this.armedBlockType && !this.draggingType) {
+        return;
+      }
+      event.preventDefault();
+      this.armedBlockType = null;
+      this.onPaletteDragEnd();
+    },
+    onPaletteDragStart(type) {
+      this.draggingType = type;
+      this.postToIframe(editorMessage('dragStart', { blockType: type }));
+    },
+    onPaletteDragEnd() {
+      this.postToIframe(editorMessage('dragEnd'));
+      this.draggingType = null;
+      this.activeDropAfterId = undefined;
+    },
+    slotAfterIdAtPoint(clientX, clientY) {
+      const iframe =
+        this.$refs.previewIframe || document.getElementById('iframe');
+      if (!iframe) {
+        return undefined;
+      }
+      const iframeRect = iframe.getBoundingClientRect();
+      let match;
+      let matchDistance = Infinity;
+      for (const slot of this.dropSlots) {
+        const top = iframeRect.top + slot.top;
+        const left = iframeRect.left + slot.left;
+        const right = left + slot.width;
+        const bottom = top + slot.height;
+        const withinX = clientX >= left && clientX <= right;
+        const withinY = clientY >= top - 8 && clientY <= bottom + 8;
+        if (withinX && withinY) {
+          const mid = (top + bottom) / 2;
+          const distance = Math.abs(clientY - mid);
+          if (distance < matchDistance) {
+            matchDistance = distance;
+            match = slot.afterId;
+          }
+        }
+      }
+      return match;
+    },
+    onOverlayDragOver(event) {
+      this.activeDropAfterId = this.slotAfterIdAtPoint(
+        event.clientX,
+        event.clientY
+      );
+      this.postToIframe(
+        editorMessage('select', { id: this.selectedBlockId })
+      );
+    },
+    onOverlayDrop(event) {
+      const afterId = this.slotAfterIdAtPoint(event.clientX, event.clientY);
+      const type = this.draggingType || event.dataTransfer.getData('text/plain');
+      if (type && isCustomBlockType(type) && afterId !== undefined) {
+        this.insertAt(afterId, type);
+      }
+      this.onPaletteDragEnd();
+    },
+    onBlockPropsUpdate(props) {
+      if (!this.selectedBlockId) {
+        return;
+      }
+      this.pageLayout = updateBlockProps(
+        this.pageLayout,
+        this.selectedBlockId,
+        props
+      );
+    },
+    onRemoveSelectedBlock() {
+      if (!this.selectedBlockId) {
+        return;
+      }
+      this.pageLayout = ensureRequiredSystemBlocks(
+        removeBlock(this.pageLayout, this.selectedBlockId)
+      );
+      this.selectedBlockId = null;
+    },
+    onBlockImageUpload(payload) {
+      const formData = new FormData();
+      formData.append('image_file', payload.file, payload.file.name);
+      formData.append('key', PAGE_LAYOUT_TEMPLATE_KEY);
+      formData.append('checkoutflow_id', this.checkoutflow.id);
+      api
+        .uploadImageCheckoutFlow(formData)
+        .then((response) => {
+          this.onBlockPropsUpdate({ src: response.url });
+        })
+        .catch((err) => {
+          this.$message({ type: 'error', message: err });
+        });
+    },
     closeModal() {
       EventBus.$emit('close_edit');
     },
@@ -292,6 +585,9 @@ export default {
       EventBus.$emit('checkoutflow.refresh');
     },
     fetchPreview() {
+      if (this.isVisualEditorEnabled) {
+        return;
+      }
       const payload = {
         checkoutflow_uuid: this.checkoutflow.uuid,
         template_id: this.template.id,
@@ -313,6 +609,7 @@ export default {
                 // URL rewrite failed; use unmodified preview response
               }
             }
+            this.iframeReady = false;
             const iframe = document.getElementById('iframe');
             iframe?.contentWindow.document.open();
             iframe?.contentWindow.document.write(response);
@@ -321,20 +618,43 @@ export default {
         });
     },
     saveDetails() {
+      this.syncLayoutIntoFormFields();
       const payload = {
         settings: {
           template: this.formFields,
         },
       };
+      if (this.isVisualEditorEnabled) {
+        payload.settings.name = this.pageCopy.name;
+        payload.settings.description = this.pageCopy.description;
+        payload.settings.button_text = this.pageCopy.button_text;
+        payload.settings.button_color = this.pageCopy.button_color;
+        payload.settings.email = this.pageCopy.email;
+        payload.settings.phone = this.pageCopy.phone;
+      }
       api
         .updateCheckoutFlow(payload, this.checkoutflow.id)
         .then((response) => {
           this.$message({ type: 'success', message: response });
+          if (this.isVisualEditorEnabled) {
+            this.refreshPage();
+          }
           this.closeModal();
         })
         .catch((err) => {
           this.$message({ type: 'error', message: err });
         });
+    },
+    clearImage(key) {
+      this.formFields = {
+        ...this.formFields,
+        [key]: '',
+      };
+      this.fieldErrors = {
+        ...this.fieldErrors,
+        [key]: '',
+      };
+      this.fieldEdited();
     },
     changeLogo(payload) {
       const key = payload.data.key;
@@ -348,7 +668,13 @@ export default {
         .uploadImageCheckoutFlow(formData)
         .then((response) => {
           const previousUrl = this.formFields[key];
-          this.formFields[key] = response.url;
+          this.formFields = {
+            ...this.formFields,
+            [key]: response.url,
+          };
+          if (this.isVisualEditorEnabled) {
+            return;
+          }
           return api
             .updateCheckoutFlow(
               {
@@ -359,11 +685,17 @@ export default {
               this.checkoutflow.id
             )
             .catch((err) => {
-              this.formFields[key] = previousUrl;
+              this.formFields = {
+                ...this.formFields,
+                [key]: previousUrl,
+              };
               throw err;
             });
         })
         .then(() => {
+          if (this.isVisualEditorEnabled) {
+            return;
+          }
           this.fetchPreview();
         })
         .catch((err) => {
@@ -420,6 +752,8 @@ export default {
 
 .preview {
   width: 100%;
+  overflow-y: auto;
+  max-height: calc(100vh - 8rem);
 }
 
 .preview .bb-aside {
@@ -595,7 +929,35 @@ iframe.preview-rendering.mobile {
   background-color: hsla(0, 0%, 100%, 0.54);
 }
 
-.side-width {
-  min-width: 20%;
+.modal-body > .modal-container.visual-editor {
+  display: flex;
+}
+
+.palette-col {
+  min-width: 14rem;
+  max-width: 16rem;
+  height: calc(100vh - 3.75rem);
+  min-height: calc(100vh - 3.75rem);
+  padding: 1.5rem;
+  overflow-y: auto;
+}
+
+.inspector-col {
+  min-width: 18rem;
+  max-width: 22rem;
+  height: calc(100vh - 3.75rem);
+  min-height: calc(100vh - 3.75rem);
+  padding: 1.5rem;
+  overflow-y: auto;
+}
+
+.iframe-wrap {
+  position: relative;
+}
+
+.drop-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
 }
 </style>

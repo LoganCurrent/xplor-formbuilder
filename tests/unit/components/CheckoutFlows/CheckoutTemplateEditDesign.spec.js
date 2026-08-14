@@ -284,5 +284,247 @@ describe('CheckoutTemplateEditDesign.vue', () => {
         checkoutflowWithSavedLogo.id
       );
     });
+
+    it('clears the saved logo so Save and Exit can persist empty space', async () => {
+      api.updateCheckoutFlow.mockResolvedValue({ message: 'ok' });
+      const wrapper = mountWithLogo();
+
+      wrapper.vm.clearImage('key-logo');
+      expect(wrapper.vm.formFields['key-logo']).toBe('');
+      expect(wrapper.vm.allFieldsValid).toBe(true);
+
+      wrapper.vm.saveDetails();
+      await flushPromises();
+
+      expect(api.updateCheckoutFlow).toHaveBeenCalledWith(
+        {
+          settings: {
+            template: expect.objectContaining({
+              'key-logo': '',
+            }),
+          },
+        },
+        checkoutflowWithSavedLogo.id
+      );
+    });
+  });
+
+  describe('visual editor', () => {
+    function mountVisualEditor() {
+      return shallowMount(CheckoutTemplateEditDesign, {
+        props: {
+          checkoutflow: mockCheckoutflow,
+          template: mockTemplate,
+        },
+        ...createDefaultMocks({
+          featureFlags: {
+            landingPageEditDesignUrlRewrite: false,
+            landingPageVisualEditor: true,
+          },
+          getters: {
+            currentAccountSubdomain: 'testaccount',
+          },
+        }),
+      });
+    }
+
+    it('seeds a default page layout onto key-page-layout', () => {
+      const wrapper = mountVisualEditor();
+      expect(wrapper.vm.formFields['key-page-layout']).toContain(
+        'system.checkoutPackage'
+      );
+      expect(wrapper.vm.pageLayout.blocks[0].type).toBe('system.title');
+    });
+
+    it('inserts a heading after the title without saving until Save and Exit', async () => {
+      api.updateCheckoutFlow.mockResolvedValue({ message: 'ok' });
+      const wrapper = mountVisualEditor();
+      api.updateCheckoutFlow.mockClear();
+      wrapper.vm.insertAt('sys-title', 'heading');
+
+      expect(wrapper.vm.pageLayout.blocks[1].type).toBe('heading');
+      expect(api.updateCheckoutFlow).not.toHaveBeenCalled();
+
+      wrapper.vm.syncLayoutIntoFormFields();
+      expect(wrapper.vm.formFields['key-page-layout']).toContain(
+        '"type":"heading"'
+      );
+
+      wrapper.vm.saveDetails();
+      await flushPromises();
+      expect(api.updateCheckoutFlow).toHaveBeenCalledTimes(1);
+      expect(api.updateCheckoutFlow).toHaveBeenCalledWith(
+        {
+          settings: expect.objectContaining({
+            template: expect.objectContaining({
+              'key-page-layout': expect.stringContaining('"type":"heading"'),
+            }),
+            name: '',
+            description: '',
+            button_text: '',
+            email: '',
+            phone: '',
+          }),
+        },
+        mockCheckoutflow.id
+      );
+    });
+
+    it('saves title, body, and contact copy from the canvas', async () => {
+      api.updateCheckoutFlow.mockResolvedValue({ message: 'ok' });
+      const wrapper = mountVisualEditor();
+      wrapper.vm.onCanvasSettingUpdate({ key: 'name', value: 'Fall Camp' });
+      wrapper.vm.onCanvasSettingUpdate({
+        key: 'description',
+        value: 'A new camp',
+      });
+      wrapper.vm.onCanvasSettingUpdate({
+        key: 'button_text',
+        value: 'Join now',
+      });
+      wrapper.vm.onCanvasSettingUpdate({
+        key: 'button_color',
+        value: '#c41e3a',
+      });
+      wrapper.vm.onCanvasSettingUpdate({
+        key: 'email',
+        value: 'help@example.com',
+      });
+      wrapper.vm.onCanvasSettingUpdate({
+        key: 'phone',
+        value: '555-0100',
+      });
+
+      wrapper.vm.saveDetails();
+      await flushPromises();
+      expect(api.updateCheckoutFlow).toHaveBeenCalledWith(
+        {
+          settings: expect.objectContaining({
+            name: 'Fall Camp',
+            description: 'A new camp',
+            button_text: 'Join now',
+            button_color: '#c41e3a',
+            email: 'help@example.com',
+            phone: '555-0100',
+          }),
+        },
+        mockCheckoutflow.id
+      );
+    });
+
+    it('renders the in-app canvas instead of the remote iframe', () => {
+      const wrapper = mountVisualEditor();
+      expect(wrapper.findComponent({ name: 'LandingPageDesignCanvas' }).exists()).toBe(
+        true
+      );
+      expect(wrapper.find('iframe').exists()).toBe(false);
+    });
+
+    it('returns to page chrome when the inspector is closed', async () => {
+      const wrapper = mountVisualEditor();
+      wrapper.vm.selectedBlockId = 'sys-title';
+      await wrapper.vm.$nextTick();
+      wrapper.findComponent({ name: 'LandingPageDesignInspector' }).vm.$emit('close');
+      expect(wrapper.vm.selectedBlockId).toBeNull();
+    });
+
+    it('cancels an armed palette component when Escape is pressed', () => {
+      const wrapper = mountVisualEditor();
+      wrapper.vm.armedBlockType = 'text';
+      wrapper.vm.onEditorShortcut({ key: 'Escape', preventDefault: jest.fn() });
+      expect(wrapper.vm.armedBlockType).toBeNull();
+    });
+
+    it('places a heading inside a columns block', () => {
+      const wrapper = mountVisualEditor();
+      wrapper.vm.onCanvasDrop({ afterId: 'sys-title', type: 'columns' });
+      const columnsId = wrapper.vm.pageLayout.blocks[1].id;
+      wrapper.vm.onCanvasDrop({
+        afterId: null,
+        type: 'heading',
+        parentId: columnsId,
+        columnIndex: 0,
+      });
+      expect(wrapper.vm.pageLayout.blocks[1].columns[0][0].type).toBe('heading');
+    });
+
+    it('moves the default title into a columns block', () => {
+      const wrapper = mountVisualEditor();
+      wrapper.vm.onCanvasDrop({ afterId: 'sys-title', type: 'columns' });
+      const columnsId = wrapper.vm.pageLayout.blocks[1].id;
+      wrapper.vm.onCanvasMove({
+        id: 'sys-title',
+        afterId: null,
+        parentId: columnsId,
+        columnIndex: 0,
+      });
+      const columns = wrapper.vm.pageLayout.blocks.find(
+        (block) => block.id === columnsId
+      );
+      expect(columns.columns[0][0].type).toBe('system.title');
+      expect(
+        wrapper.vm.pageLayout.blocks.some((block) => block.id === 'sys-title')
+      ).toBe(false);
+    });
+
+    it('keeps Custom Name and Custom Description after deleting their columns', () => {
+      const wrapper = mountVisualEditor();
+      wrapper.vm.onCanvasDrop({ afterId: 'sys-title', type: 'columns' });
+      const columnsId = wrapper.vm.pageLayout.blocks[1].id;
+      wrapper.vm.onCanvasMove({
+        id: 'sys-title',
+        afterId: null,
+        parentId: columnsId,
+        columnIndex: 0,
+      });
+      wrapper.vm.onCanvasMove({
+        id: 'sys-description',
+        afterId: null,
+        parentId: columnsId,
+        columnIndex: 1,
+      });
+      wrapper.vm.selectedBlockId = columnsId;
+      wrapper.vm.onRemoveSelectedBlock();
+      expect(
+        wrapper.vm.pageLayout.blocks.some((block) => block.id === columnsId)
+      ).toBe(false);
+      expect(
+        wrapper.vm.pageLayout.blocks.some(
+          (block) => block.type === 'system.title'
+        )
+      ).toBe(true);
+      expect(
+        wrapper.vm.pageLayout.blocks.some(
+          (block) => block.type === 'system.description'
+        )
+      ).toBe(true);
+    });
+
+    it('places a palette drop onto the canvas after the title', async () => {
+      const wrapper = mountVisualEditor();
+      api.updateCheckoutFlow.mockClear();
+      wrapper.vm.onCanvasDrop({ afterId: 'sys-title', type: 'heading' });
+
+      expect(wrapper.vm.pageLayout.blocks[1].type).toBe('heading');
+      expect(wrapper.vm.selectedBlockId).toBe(
+        wrapper.vm.pageLayout.blocks[1].id
+      );
+      expect(api.updateCheckoutFlow).not.toHaveBeenCalled();
+    });
+
+    it('moves a default checkout block when it is dragged', () => {
+      const wrapper = mountVisualEditor();
+      wrapper.vm.onCanvasMove({ id: 'sys-checkout', afterId: null });
+      expect(wrapper.vm.pageLayout.blocks[0].type).toBe(
+        'system.checkoutPackage'
+      );
+    });
+
+    it('does not fetch the remote preview while the canvas is in use', async () => {
+      api.getLandingPageTemplatePreview.mockClear();
+      const wrapper = mountVisualEditor();
+      await wrapper.vm.fetchPreview();
+      expect(api.getLandingPageTemplatePreview).not.toHaveBeenCalled();
+    });
   });
 });

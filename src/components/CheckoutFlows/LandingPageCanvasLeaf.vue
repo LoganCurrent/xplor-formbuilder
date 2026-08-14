@@ -1,0 +1,379 @@
+<template>
+  <div
+    v-if="block.type === 'system.title' && isEditingSetting('name')"
+    data-inline-editor
+    class="name editable-copy"
+    :style="textStyle({ fontSize: 18, fontWeight: 600 })"
+    contenteditable="true"
+    @blur="$emit('commit-setting', 'name', $event)"
+    @keydown="$emit('setting-keydown', 'name', $event)"
+  >
+    {{ settingDisplay('name', 'Untitled') }}
+  </div>
+  <div
+    v-else-if="block.type === 'system.title'"
+    class="name editable-copy"
+    :style="textStyle({ fontSize: 18, fontWeight: 600 })"
+    @click.stop="$emit('setting-click', 'name', $event)"
+  >
+    {{ settingDisplay('name', 'Untitled') }}
+  </div>
+  <div
+    v-else-if="
+      block.type === 'system.description' && isEditingSetting('description')
+    "
+    data-inline-editor
+    class="description editable-copy"
+    :style="textStyle({ fontSize: 16 })"
+    contenteditable="true"
+    @blur="$emit('commit-setting', 'description', $event)"
+    @keydown="$emit('setting-keydown', 'description', $event)"
+  >
+    {{ settingDisplay('description', '') }}
+  </div>
+  <div
+    v-else-if="block.type === 'system.description'"
+    class="description editable-copy"
+    :style="textStyle({ fontSize: 16 })"
+    @click.stop="$emit('setting-click', 'description', $event)"
+  >
+    {{ settingDisplay('description', '') }}
+  </div>
+  <div
+    v-else-if="block.type === 'system.price'"
+    class="pricing locked-copy"
+    :style="textStyle({ fontSize: 20, fontWeight: 600 })"
+  >
+    {{ formattedPrice }}
+  </div>
+  <div
+    v-else-if="block.type === 'system.remaining'"
+    class="remaining locked-copy"
+    :class="{ muted: !settings.globalLimit }"
+  >
+    {{
+      settings.globalLimit
+        ? 'Limited availability'
+        : 'Remaining (hidden until a limit is set)'
+    }}
+  </div>
+  <div v-else-if="block.type === 'system.checkoutPackage'">
+    <button
+      type="button"
+      class="cta editable-copy"
+      :style="{
+        backgroundColor: settings.button_color || '#00152A',
+        borderColor: settings.button_color || '#00152A',
+      }"
+      @click.stop.prevent="$emit('setting-click', 'button_text', $event)"
+    >
+      <span
+        v-if="isEditingSetting('button_text')"
+        data-inline-editor
+        contenteditable="true"
+        @blur="$emit('commit-setting', 'button_text', $event)"
+        @keydown="$emit('setting-keydown', 'button_text', $event)"
+      >{{ settingDisplay('button_text', 'Buy now') }}</span>
+      <span v-else>{{ settingDisplay('button_text', 'Buy now') }}</span>
+    </button>
+    <div class="help-footer">
+      Need help? Email us at
+      <span
+        v-if="isEditingSetting('email')"
+        data-inline-editor
+        class="contact-value editable-copy"
+        contenteditable="true"
+        @blur="$emit('commit-setting', 'email', $event)"
+        @keydown="$emit('setting-keydown', 'email', $event)"
+      >{{ settingDisplay('email', '') }}</span>
+      <span
+        v-else
+        class="contact-value editable-copy"
+        :class="{ placeholder: !settings.email }"
+        @click.stop="$emit('setting-click', 'email', $event)"
+      >{{ settings.email || 'Add email' }}</span>
+      or call us at
+      <span
+        v-if="isEditingSetting('phone')"
+        data-inline-editor
+        class="contact-value editable-copy"
+        contenteditable="true"
+        @blur="$emit('commit-setting', 'phone', $event)"
+        @keydown="$emit('setting-keydown', 'phone', $event)"
+      >{{ settingDisplay('phone', '') }}</span>
+      <span
+        v-else
+        class="contact-value editable-copy"
+        :class="{ placeholder: !settings.phone }"
+        @click.stop="$emit('setting-click', 'phone', $event)"
+      >{{ settings.phone || 'Add phone' }}</span>
+    </div>
+  </div>
+  <h2
+    v-else-if="block.type === 'heading' && editing"
+    data-inline-editor
+    class="custom-heading editable-copy"
+    :style="textStyle({ fontSize: 24, fontWeight: 600 })"
+    contenteditable="true"
+    @blur="$emit('commit-edit', $event)"
+    @keydown="$emit('editor-keydown', $event)"
+  >
+    {{ prop('text', 'Heading') }}
+  </h2>
+  <h2
+    v-else-if="block.type === 'heading'"
+    class="custom-heading editable-copy"
+    :style="textStyle({ fontSize: 24, fontWeight: 600 })"
+    @click.stop="$emit('editable-click', $event)"
+  >
+    {{ prop('text', 'Heading') }}
+  </h2>
+  <p
+    v-else-if="block.type === 'text' && editing"
+    data-inline-editor
+    class="custom-text editable-copy"
+    :style="textStyle({ fontSize: 16 })"
+    contenteditable="true"
+    @blur="$emit('commit-edit', $event)"
+    @keydown="$emit('editor-keydown', $event)"
+  >
+    {{ prop('text', 'Add your text here') }}
+  </p>
+  <p
+    v-else-if="block.type === 'text'"
+    class="custom-text editable-copy"
+    :style="textStyle({ fontSize: 16 })"
+    @click.stop="$emit('editable-click', $event)"
+  >
+    {{ prop('text', 'Add your text here') }}
+  </p>
+  <img
+    v-else-if="block.type === 'image' && prop('src', '')"
+    class="custom-image"
+    draggable="false"
+    :src="prop('src', '')"
+    :alt="prop('alt', '')"
+    :style="imageStyle"
+  />
+  <div
+    v-else-if="block.type === 'image'"
+    class="image-placeholder"
+    :style="imageStyle"
+  >
+    Image
+  </div>
+  <button
+    v-else-if="block.type === 'button'"
+    type="button"
+    class="custom-button editable-copy"
+    :style="{
+      backgroundColor: prop('backgroundColor', '#00152A'),
+      color: prop('color', '#FFFFFF'),
+    }"
+    @click.stop.prevent="$emit('editable-click', $event)"
+  >
+    <span
+      v-if="editing"
+      data-inline-editor
+      contenteditable="true"
+      @blur="$emit('commit-edit', $event)"
+      @keydown="$emit('editor-keydown', $event)"
+    >{{ prop('text', 'Click here') }}</span>
+    <span v-else>{{ prop('text', 'Click here') }}</span>
+  </button>
+  <hr
+    v-else-if="block.type === 'divider'"
+    class="custom-divider"
+    :style="{
+      borderTopWidth: prop('thickness', 1) + 'px',
+      borderTopColor: prop('color', '#D9E7F0'),
+      ...imageMargins,
+    }"
+  />
+</template>
+<script>
+import { cssFontFamily } from '@/utils/landingPageFonts';
+
+export default {
+  name: 'LandingPageCanvasLeaf',
+  props: {
+    block: {
+      type: Object,
+      required: true,
+    },
+    editing: {
+      type: Boolean,
+      default: false,
+    },
+    settings: {
+      type: Object,
+      default: () => ({}),
+    },
+    formattedPrice: {
+      type: String,
+      default: '',
+    },
+    editingSettingKey: {
+      type: String,
+      default: null,
+    },
+    pageFont: {
+      type: String,
+      default: 'Avenir',
+    },
+  },
+  computed: {
+    imageMargins() {
+      const align = this.blockAlign;
+      if (align === 'left') {
+        return { marginLeft: 0, marginRight: 'auto' };
+      }
+      if (align === 'right') {
+        return { marginLeft: 'auto', marginRight: 0 };
+      }
+      return { marginLeft: 'auto', marginRight: 'auto' };
+    },
+    imageStyle() {
+      return {
+        width: this.prop('width', 100) + '%',
+        ...this.imageMargins,
+      };
+    },
+    blockAlign() {
+      const align = this.prop('align', 'center');
+      if (align === 'left' || align === 'right') {
+        return align;
+      }
+      return 'center';
+    },
+  },
+  methods: {
+    isEditingSetting(key) {
+      return this.editingSettingKey === key;
+    },
+    settingDisplay(key, fallback) {
+      const value = this.settings[key];
+      return value == null || value === '' ? fallback : value;
+    },
+    prop(key, fallback) {
+      const value = this.block.props && this.block.props[key];
+      return value == null || value === '' ? fallback : value;
+    },
+    textStyle(defaults) {
+      return {
+        fontSize: `${this.prop('fontSize', defaults.fontSize)}px`,
+        color: this.prop('color', '#00152A'),
+        fontFamily: cssFontFamily(this.prop('fontFamily', this.pageFont)),
+        fontWeight: this.prop('fontWeight', defaults.fontWeight || 400),
+        textAlign: this.blockAlign,
+      };
+    },
+  },
+};
+</script>
+<style scoped>
+.editable-copy {
+  cursor: text;
+}
+.locked-copy {
+  cursor: pointer;
+}
+.name {
+  margin: 0;
+}
+.description {
+  margin: 0;
+  line-height: 1.5;
+}
+.pricing,
+.remaining {
+  margin: 0;
+}
+.remaining.muted {
+  font-weight: 400;
+  color: #8b9bac;
+}
+.cta {
+  width: 100%;
+  color: #fff;
+  border: none;
+  padding: 0.75rem 1rem;
+  font-weight: 600;
+  border-radius: 4px;
+  margin: 0;
+}
+.help-footer {
+  margin: 1rem 0 0;
+  padding: 0.75rem;
+  background: rgb(235, 244, 250);
+  font-size: 0.625rem;
+  font-weight: 600;
+  color: rgb(97, 112, 128);
+  text-align: center;
+}
+.contact-value {
+  color: #2e4457;
+  text-decoration: underline;
+  cursor: text;
+}
+.contact-value.placeholder {
+  color: #8b9bac;
+  text-decoration-style: dotted;
+}
+.description[data-inline-editor] {
+  white-space: pre-wrap;
+}
+.custom-heading {
+  margin: 0;
+}
+.custom-text {
+  margin: 0;
+  line-height: 1.5;
+}
+.custom-button {
+  width: auto;
+  min-width: 10rem;
+  color: #fff;
+  border: none;
+  padding: 0.75rem 1.25rem;
+  font-weight: 600;
+  border-radius: 4px;
+  margin: 0;
+  display: inline-block;
+}
+.custom-image {
+  display: block;
+  max-width: 100%;
+  margin-bottom: 0;
+  -webkit-user-drag: none;
+}
+.image-placeholder {
+  min-height: 80px;
+  margin-bottom: 0;
+  background: #f3f6f9;
+  border: 1px dashed #d9e7f0;
+  color: #617080;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.custom-divider {
+  border: none;
+  border-top-style: solid;
+  margin-top: 0;
+  margin-bottom: 0;
+  width: 100%;
+}
+[data-inline-editor] {
+  outline: none;
+  cursor: text;
+  min-width: 1ch;
+  border: 1px solid #d0d5db;
+  border-radius: 4px;
+  padding: 0.15rem 0.35rem;
+  box-sizing: border-box;
+}
+.custom-text[data-inline-editor] {
+  white-space: pre-wrap;
+}
+</style>

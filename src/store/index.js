@@ -66,6 +66,7 @@ const state = {
     disableDefaultEmailEdit: null,
     multiLocationSyncToggle: null,
     landingPageEditDesignUrlRewrite: null,
+    landingPageVisualEditor: null,
     taskGroupAssigneeTypeFix: null,
     formTaskOnSubmit: null,
     folderAssignmentSync: null,
