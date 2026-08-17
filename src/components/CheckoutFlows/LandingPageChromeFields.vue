@@ -7,41 +7,44 @@
 
         <ApolloInput
           type="number"
-          v-model.number="localFields[field.key]"
+          :model-value="formFields[field.key]"
           :placeholder="field.placeholder"
           v-if="field.type === 'number'"
           style="width: 100%"
-          @change="$emit('validate', localFields[field.key], field)"
+          @update:model-value="onFieldInput(field, $event)"
+          @change="onFieldCommit(field, $event)"
           :error="fieldErrors[field.key]"
         />
 
         <ApolloInput
           type="text"
-          v-model="localFields[field.key]"
+          :model-value="formFields[field.key]"
           :placeholder="field.placeholder"
           v-if="field.type === 'text'"
           style="width: 100%"
-          @change="$emit('validate', localFields[field.key], field)"
+          @update:model-value="onFieldInput(field, $event)"
+          @change="onFieldCommit(field, $event)"
           :error="fieldErrors[field.key]"
         />
 
         <ApolloInput
           multiline
-          v-model="localFields[field.key]"
+          :model-value="formFields[field.key]"
           :placeholder="field.placeholder"
           v-if="field.type === 'long-text'"
           style="width: 100%"
-          @change="$emit('validate', localFields[field.key], field)"
+          @update:model-value="onFieldInput(field, $event)"
+          @change="onFieldCommit(field, $event)"
           :error="fieldErrors[field.key]"
         />
 
         <LandingPageFontSelect
           v-if="field.type === 'font-family'"
-          :model-value="localFields[field.key]"
+          :model-value="formFields[field.key]"
           :placeholder="field.placeholder"
           :error="fieldErrors[field.key]"
-          @update:model-value="localFields[field.key] = $event"
-          @change="$emit('validate', localFields[field.key], field)"
+          @update:model-value="onFieldInput(field, $event)"
+          @change="onFieldCommit(field, $event)"
           @preview="onFontPreview"
         />
 
@@ -50,13 +53,13 @@
             accept="image/*"
             :data="{ key: field.key }"
             :http-request="onUpload"
-            @change="$emit('validate', localFields[field.key], field)"
+            @change="$emit('validate', formFields[field.key], field)"
             :error="fieldErrors[field.key]"
           >
             <ApolloButton size="sm" variant="secondary">Change Image</ApolloButton>
           </ApolloInputFile>
           <ApolloButton
-            v-if="localFields[field.key]"
+            v-if="formFields[field.key]"
             size="sm"
             variant="secondary"
             @click="clearImage(field)"
@@ -69,9 +72,10 @@
           <ApolloInputColor
             size="medium"
             show-alpha
-            v-model="localFields[field.key]"
+            :model-value="formFields[field.key]"
             v-if="field.type === 'color'"
-            @change="$emit('validate', localFields[field.key], field)"
+            @update:model-value="onFieldInput(field, $event)"
+            @change="onFieldCommit(field, $event)"
             :error="fieldErrors[field.key]"
           />
         </div>
@@ -84,6 +88,7 @@
 </template>
 <script>
 import LandingPageFontSelect from '@/components/CheckoutFlows/LandingPageFontSelect.vue';
+import { coalesceKeyForChromeField } from '@/utils/landingPageDesignHistory';
 
 export default {
   name: 'LandingPageChromeFields',
@@ -108,11 +113,6 @@ export default {
       default: () => [],
     },
   },
-  computed: {
-    localFields() {
-      return this.formFields;
-    },
-  },
   methods: {
     onUpload(payload) {
       this.$emit('upload', payload);
@@ -122,6 +122,25 @@ export default {
     },
     onFontPreview(font) {
       this.$emit('preview-font', font);
+    },
+    fieldValue(field, raw) {
+      if (field.type === 'number') {
+        const parsed = Number(raw);
+        return Number.isNaN(parsed) ? raw : parsed;
+      }
+      return raw;
+    },
+    onFieldInput(field, raw) {
+      const value = this.fieldValue(field, raw);
+      this.$emit('update-field', {
+        key: field.key,
+        value,
+        coalesceKey: coalesceKeyForChromeField(field.type, field.key),
+      });
+    },
+    onFieldCommit(field) {
+      this.$emit('end-history-gesture');
+      this.$emit('validate', this.formFields[field.key], field);
     },
   },
 };

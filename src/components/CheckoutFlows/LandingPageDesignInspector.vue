@@ -54,7 +54,7 @@
             size="medium"
             :model-value="propValue('dividerColor', '#D9E7F0')"
             @update:model-value="patch({ dividerColor: $event })"
-            @change="patch({ dividerColor: $event })"
+            @change="commitColor({ dividerColor: $event })"
           />
         </BBFormItem>
         <BBFormItem v-if="selectedCustomBlock.type === 'columns'">
@@ -90,7 +90,7 @@
             size="medium"
             :model-value="propValue('color', '#00152A')"
             @update:model-value="patch({ color: $event })"
-            @change="patch({ color: $event })"
+            @change="commitColor({ color: $event })"
           />
         </BBFormItem>
         <BBFormItem v-if="showsTypography">
@@ -143,7 +143,7 @@
             size="medium"
             :model-value="propValue('backgroundColor', '#00152A')"
             @update:model-value="patch({ backgroundColor: $event })"
-            @change="patch({ backgroundColor: $event })"
+            @change="commitColor({ backgroundColor: $event })"
           />
         </BBFormItem>
         <BBFormItem v-if="selectedCustomBlock.type === 'button'">
@@ -152,7 +152,7 @@
             size="medium"
             :model-value="propValue('color', '#FFFFFF')"
             @update:model-value="patch({ color: $event })"
-            @change="patch({ color: $event })"
+            @change="commitColor({ color: $event })"
           />
         </BBFormItem>
         <BBFormItem v-if="selectedCustomBlock.type === 'divider'">
@@ -161,7 +161,7 @@
             size="medium"
             :model-value="propValue('color', '#D9E7F0')"
             @update:model-value="patch({ color: $event })"
-            @change="patch({ color: $event })"
+            @change="commitColor({ color: $event })"
           />
         </BBFormItem>
         <BBFormItem v-if="selectedCustomBlock.type === 'divider'">
@@ -218,7 +218,7 @@
             size="medium"
             :model-value="settingValue('button_color', '#00152A')"
             @update:model-value="patchSetting('button_color', $event)"
-            @change="patchSetting('button_color', $event)"
+            @change="commitSetting('button_color', $event)"
           />
         </BBFormItem>
         <BBFormItem v-if="showsSystemTypography">
@@ -236,7 +236,7 @@
             size="medium"
             :model-value="propValue('color', '#00152A')"
             @update:model-value="patch({ color: $event })"
-            @change="patch({ color: $event })"
+            @change="commitColor({ color: $event })"
           />
         </BBFormItem>
         <BBFormItem v-if="showsSystemTypography">
@@ -385,11 +385,19 @@ export default {
     patch(props) {
       this.$emit('update-props', props);
     },
+    commitColor(props) {
+      this.patch(props);
+      this.$emit('end-history-gesture');
+    },
     onFontPreview(font) {
       this.$emit('preview-font', font);
     },
     patchSetting(key, value) {
       this.$emit('update-setting', { key, value });
+    },
+    commitSetting(key, value) {
+      this.patchSetting(key, value);
+      this.$emit('end-history-gesture');
     },
     uploadSelectedImage(payload) {
       this.$emit('upload-image', payload);

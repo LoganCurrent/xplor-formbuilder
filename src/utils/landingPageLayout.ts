@@ -115,16 +115,30 @@ export type SpacingProps = {
   paddingLeft: number;
 };
 
-const SPACING_KEYS: Array<keyof SpacingProps> = [
+const MARGIN_KEYS: Array<keyof SpacingProps> = [
   'marginTop',
   'marginRight',
   'marginBottom',
   'marginLeft',
+];
+
+const PADDING_KEYS: Array<keyof SpacingProps> = [
   'paddingTop',
   'paddingRight',
   'paddingBottom',
   'paddingLeft',
 ];
+
+const BUTTON_PADDING = {
+  paddingTop: 12,
+  paddingRight: 20,
+  paddingBottom: 12,
+  paddingLeft: 20,
+};
+
+export function usesButtonPadding(type?: string): boolean {
+  return type === CUSTOM_BUTTON || type === SYSTEM_CHECKOUT;
+}
 
 export function defaultSpacingForType(type: string): SpacingProps {
   const marginBottomByType: Record<string, number> = {
@@ -132,7 +146,7 @@ export function defaultSpacingForType(type: string): SpacingProps {
     [CUSTOM_HEADING]: 8,
     [SYSTEM_DESCRIPTION]: 24,
     [CUSTOM_TEXT]: 24,
-    [SYSTEM_PRICE]: 40,
+    [SYSTEM_PRICE]: 24,
     [SYSTEM_REMAINING]: 16,
     [SYSTEM_CHECKOUT]: 0,
     [CUSTOM_BUTTON]: 16,
@@ -140,15 +154,16 @@ export function defaultSpacingForType(type: string): SpacingProps {
     [CUSTOM_DIVIDER]: 16,
     [CUSTOM_COLUMNS]: 16,
   };
+  const isButton = usesButtonPadding(type);
   return {
     marginTop: type === CUSTOM_DIVIDER ? 16 : 0,
     marginRight: 0,
     marginBottom: marginBottomByType[type] ?? 16,
     marginLeft: 0,
-    paddingTop: 0,
-    paddingRight: 0,
-    paddingBottom: 0,
-    paddingLeft: 0,
+    paddingTop: isButton ? BUTTON_PADDING.paddingTop : 0,
+    paddingRight: isButton ? BUTTON_PADDING.paddingRight : 0,
+    paddingBottom: isButton ? BUTTON_PADDING.paddingBottom : 0,
+    paddingLeft: isButton ? BUTTON_PADDING.paddingLeft : 0,
   };
 }
 
@@ -165,16 +180,29 @@ function numericProp(
   return Number.isNaN(parsed) ? fallback : parsed;
 }
 
-export function spacingStyleFromBlock(
-  block: PageBlock | { type?: string; props?: PageBlock['props'] } | null
+function styleFromKeys(
+  block: PageBlock | { type?: string; props?: PageBlock['props'] } | null,
+  keys: Array<keyof SpacingProps>
 ): Record<string, string> {
   const defaults = defaultSpacingForType(block?.type || '');
   const props = block?.props;
   const style: Record<string, string> = {};
-  for (const key of SPACING_KEYS) {
+  for (const key of keys) {
     style[key] = `${numericProp(props, key, defaults[key])}px`;
   }
   return style;
+}
+
+export function spacingStyleFromBlock(
+  block: PageBlock | { type?: string; props?: PageBlock['props'] } | null
+): Record<string, string> {
+  return styleFromKeys(block, MARGIN_KEYS);
+}
+
+export function paddingStyleFromBlock(
+  block: PageBlock | { type?: string; props?: PageBlock['props'] } | null
+): Record<string, string> {
+  return styleFromKeys(block, PADDING_KEYS);
 }
 
 export function createCustomBlock(type: CustomBlockType): PageBlock {

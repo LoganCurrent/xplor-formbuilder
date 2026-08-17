@@ -579,5 +579,89 @@ describe('CheckoutTemplateEditDesign.vue', () => {
       await wrapper.vm.fetchPreview();
       expect(api.getLandingPageTemplatePreview).not.toHaveBeenCalled();
     });
+
+    it('undoes an inserted heading and restores the previous layout', () => {
+      const wrapper = mountVisualEditor();
+      const originalTypes = wrapper.vm.pageLayout.blocks.map(
+        (block) => block.type
+      );
+      wrapper.vm.insertAt('sys-title', 'heading');
+      expect(wrapper.vm.pageLayout.blocks[1].type).toBe('heading');
+      expect(wrapper.vm.canUndoDesign).toBe(true);
+      wrapper.vm.undoDesign();
+      expect(wrapper.vm.pageLayout.blocks.map((block) => block.type)).toEqual(
+        originalTypes
+      );
+      expect(wrapper.vm.canUndoDesign).toBe(false);
+    });
+
+    it('coalesces spacing updates on a block into one undo step', () => {
+      const wrapper = mountVisualEditor();
+      wrapper.vm.selectedBlockId = 'sys-title';
+      wrapper.vm.onBlockPropsUpdate({ paddingTop: 10 });
+      wrapper.vm.onBlockPropsUpdate({ paddingTop: 24 });
+      wrapper.vm.onBlockPropsUpdate({ paddingLeft: 40 });
+      expect(wrapper.vm.pageLayout.blocks[0].props.paddingTop).toBe(24);
+      expect(wrapper.vm.pageLayout.blocks[0].props.paddingLeft).toBe(40);
+      wrapper.vm.undoDesign();
+      expect(wrapper.vm.pageLayout.blocks[0].props.paddingTop).toBeUndefined();
+      expect(wrapper.vm.pageLayout.blocks[0].props.paddingLeft).toBeUndefined();
+      expect(wrapper.vm.canUndoDesign).toBe(false);
+    });
+
+    it('coalesces chrome colour drags into one undo step', () => {
+      const wrapper = mountVisualEditor();
+      const original = wrapper.vm.formFields.button_color;
+      wrapper.vm.onChromeFieldUpdate({
+        key: 'button_color',
+        value: '#111111',
+        coalesceKey: 'chrome:color:button_color',
+      });
+      wrapper.vm.onChromeFieldUpdate({
+        key: 'button_color',
+        value: '#222222',
+        coalesceKey: 'chrome:color:button_color',
+      });
+      expect(wrapper.vm.formFields.button_color).toBe('#222222');
+      wrapper.vm.undoDesign();
+      expect(wrapper.vm.formFields.button_color).toBe(original);
+    });
+
+    it('clears redo when a new change is made after undo', () => {
+      const wrapper = mountVisualEditor();
+      wrapper.vm.insertAt('sys-title', 'heading');
+      wrapper.vm.undoDesign();
+      expect(wrapper.vm.canRedoDesign).toBe(true);
+      wrapper.vm.insertAt('sys-title', 'text');
+      expect(wrapper.vm.canRedoDesign).toBe(false);
+      expect(wrapper.vm.pageLayout.blocks[1].type).toBe('text');
+    });
+
+    it('undoes with Ctrl+Z and redoes with Ctrl+Shift+Z', () => {
+      const wrapper = mountVisualEditor();
+      wrapper.vm.insertAt('sys-title', 'heading');
+      const preventDefault = jest.fn();
+      const stopPropagation = jest.fn();
+      wrapper.vm.onEditorShortcut({
+        key: 'z',
+        code: 'KeyZ',
+        ctrlKey: true,
+        preventDefault,
+        stopPropagation,
+        target: document.body,
+      });
+      expect(preventDefault).toHaveBeenCalled();
+      expect(wrapper.vm.pageLayout.blocks[1].type).not.toBe('heading');
+      wrapper.vm.onEditorShortcut({
+        key: 'z',
+        code: 'KeyZ',
+        ctrlKey: true,
+        shiftKey: true,
+        preventDefault,
+        stopPropagation,
+        target: document.body,
+      });
+      expect(wrapper.vm.pageLayout.blocks[1].type).toBe('heading');
+    });
   });
 });

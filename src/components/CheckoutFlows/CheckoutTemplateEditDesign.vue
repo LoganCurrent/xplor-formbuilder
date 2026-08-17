@@ -5,7 +5,35 @@
         <div class="modal-content">
           <div class="modal-header">
             <div class="v2__heading">Design this Landing Page</div>
-            <div>
+            <div class="header-actions">
+              <div v-if="isVisualEditorEnabled" class="history-actions">
+                <ApolloTooltip text="Undo (Ctrl+Z)" position="bottom-middle">
+                  <ApolloButton
+                    variant="secondary"
+                    size="sm"
+                    :disabled="!canUndoDesign"
+                    aria-label="Undo"
+                    @click.stop="undoDesign"
+                  >
+                    <ApolloIcon icon="arrow-rotate-anticlockwise-1" :size="14" />
+                  </ApolloButton>
+                </ApolloTooltip>
+                <ApolloTooltip text="Redo (Ctrl+Shift+Z)" position="bottom-middle">
+                  <ApolloButton
+                    variant="secondary"
+                    size="sm"
+                    :disabled="!canRedoDesign"
+                    aria-label="Redo"
+                    @click.stop="redoDesign"
+                  >
+                    <ApolloIcon
+                      class="history-redo-icon"
+                      icon="arrow-rotate-anticlockwise-1"
+                      :size="14"
+                    />
+                  </ApolloButton>
+                </ApolloTooltip>
+              </div>
               <a
                 href="#advanced"
                 class="advanced"
@@ -44,6 +72,8 @@
                   @validate="validateField"
                   @upload="changeLogo"
                   @clear-image="clearImage"
+                  @update-field="onChromeFieldUpdate"
+                  @end-history-gesture="endHistoryGesture"
                   @preview-font="onPageFontPreview"
                 />
               </aside>
@@ -113,6 +143,7 @@
                   @upload-image="onBlockImageUpload"
                   @close="selectedBlockId = null"
                   @preview-font="onBlockFontPreview"
+                  @end-history-gesture="endHistoryGesture"
                 >
                   <LandingPageChromeFields
                     :fields="fieldsComputed"
@@ -122,6 +153,8 @@
                     @validate="validateField"
                     @upload="changeLogo"
                     @clear-image="clearImage"
+                    @update-field="onChromeFieldUpdate"
+                    @end-history-gesture="endHistoryGesture"
                     @preview-font="onPageFontPreview"
                   />
                 </LandingPageDesignInspector>
@@ -158,6 +191,11 @@ import {
   stringifyPageLayout,
   updateBlockProps,
 } from '@/utils/landingPageLayout';
+import {
+  coalesceKeyForBlockProps,
+  coalesceKeyForPageCopy,
+  createDesignHistory,
+} from '@/utils/landingPageDesignHistory';
 import {
   editorMessage,
   isRuntimeMessage,
@@ -220,6 +258,8 @@ export default {
         email: '',
         phone: '',
       },
+      designHistory: createDesignHistory(),
+      historyTick: 0,
     };
   },
   created() {
@@ -290,12 +330,12 @@ export default {
   mounted() {
     window.addEventListener('message', this.onRuntimeMessage);
     window.addEventListener('dragend', this.onPaletteDragEnd);
-    window.addEventListener('keydown', this.onEditorShortcut);
+    window.addEventListener('keydown', this.onEditorShortcut, true);
   },
   beforeUnmount() {
     window.removeEventListener('message', this.onRuntimeMessage);
     window.removeEventListener('dragend', this.onPaletteDragEnd);
-    window.removeEventListener('keydown', this.onEditorShortcut);
+    window.removeEventListener('keydown', this.onEditorShortcut, true);
   },
   computed: {
     allFieldsValid() {
@@ -345,8 +385,80 @@ export default {
     previewBlockId() {
       return this.previewBlockFont ? this.selectedBlockId : null;
     },
+    canUndoDesign() {
+      return this.historyTick >= 0 && this.designHistory.canUndo;
+    },
+    canRedoDesign() {
+      return this.historyTick >= 0 && this.designHistory.canRedo;
+    },
   },
   methods: {
+    captureDocumentSnapshot() {
+      return {
+        pageLayout: this.pageLayout,
+        pageCopy: this.pageCopy,
+        formFields: this.formFields,
+        selectedBlockId: this.selectedBlockId,
+      };
+    },
+    bumpHistory() {
+      this.historyTick += 1;
+    },
+    applyDocumentChange(mutator, coalesceKey) {
+      if (this.isVisualEditorEnabled) {
+        this.designHistory.push(this.captureDocumentSnapshot(), {
+          coalesceKey,
+        });
+        this.bumpHistory();
+      }
+      mutator();
+    },
+    restoreDocumentSnapshot(snapshot) {
+      this.pageLayout = snapshot.pageLayout;
+      this.pageCopy = snapshot.pageCopy;
+      this.formFields = snapshot.formFields;
+      this.selectedBlockId =
+        snapshot.selectedBlockId &&
+        findBlock(snapshot.pageLayout, snapshot.selectedBlockId)
+          ? snapshot.selectedBlockId
+          : null;
+    },
+    undoDesign() {
+      if (!this.isVisualEditorEnabled) {
+        return;
+      }
+      const previous = this.designHistory.undo(this.captureDocumentSnapshot());
+      if (!previous) {
+        return;
+      }
+      this.restoreDocumentSnapshot(previous);
+      this.bumpHistory();
+    },
+    redoDesign() {
+      if (!this.isVisualEditorEnabled) {
+        return;
+      }
+      const next = this.designHistory.redo(this.captureDocumentSnapshot());
+      if (!next) {
+        return;
+      }
+      this.restoreDocumentSnapshot(next);
+      this.bumpHistory();
+    },
+    endHistoryGesture() {
+      this.designHistory.endGesture();
+    },
+    onChromeFieldUpdate({ key, value, coalesceKey }) {
+      this.applyDocumentChange(() => {
+        this.formFields = {
+          ...this.formFields,
+          [key]: value,
+        };
+      }, coalesceKey);
+      if (coalesceKey && String(coalesceKey).startsWith('chrome:color:')) {
+        this.designHistory.beginGesture(coalesceKey);
+      }
+    },
     validateField(value, field) {
       const rules = this.rules[field.type];
       const failedRule = rules.find((rule) => !rule.validator(value));
@@ -448,16 +560,18 @@ export default {
       if (columnTarget && !canDropInColumn(type)) {
         return;
       }
-      const block = createCustomBlock(type);
-      this.pageLayout = insertBlockAfter(
-        this.pageLayout,
-        afterId,
-        block,
-        columnTarget
-      );
-      this.selectedBlockId = block.id;
-      this.armedBlockType = null;
-      this.draggingType = null;
+      this.applyDocumentChange(() => {
+        const block = createCustomBlock(type);
+        this.pageLayout = insertBlockAfter(
+          this.pageLayout,
+          afterId,
+          block,
+          columnTarget
+        );
+        this.selectedBlockId = block.id;
+        this.armedBlockType = null;
+        this.draggingType = null;
+      });
     },
     onCanvasDrop({ afterId, type, parentId, columnIndex }) {
       const columnTarget =
@@ -470,31 +584,43 @@ export default {
     onCanvasMove({ id, afterId, parentId, columnIndex }) {
       const columnTarget =
         parentId != null ? { parentId, columnIndex } : null;
-      this.pageLayout = moveBlockAfter(
-        this.pageLayout,
-        id,
-        afterId,
-        columnTarget
-      );
-      this.selectedBlockId = id;
+      this.applyDocumentChange(() => {
+        this.pageLayout = moveBlockAfter(
+          this.pageLayout,
+          id,
+          afterId,
+          columnTarget
+        );
+        this.selectedBlockId = id;
+      });
     },
     onCanvasRemoveBlock(id) {
-      this.pageLayout = ensureRequiredSystemBlocks(
-        removeBlock(this.pageLayout, id)
-      );
-      if (this.selectedBlockId === id) {
-        this.selectedBlockId = null;
-      }
+      this.applyDocumentChange(() => {
+        this.pageLayout = ensureRequiredSystemBlocks(
+          removeBlock(this.pageLayout, id)
+        );
+        if (this.selectedBlockId === id) {
+          this.selectedBlockId = null;
+        }
+      });
     },
     onCanvasTextUpdate({ id, text }) {
-      this.selectedBlockId = id;
-      this.pageLayout = updateBlockProps(this.pageLayout, id, { text });
+      this.applyDocumentChange(() => {
+        this.selectedBlockId = id;
+        this.pageLayout = updateBlockProps(this.pageLayout, id, { text });
+      });
     },
     onCanvasSettingUpdate({ key, value }) {
-      this.pageCopy = {
-        ...this.pageCopy,
-        [key]: value,
-      };
+      const coalesceKey = coalesceKeyForPageCopy(key);
+      this.applyDocumentChange(() => {
+        this.pageCopy = {
+          ...this.pageCopy,
+          [key]: value,
+        };
+      }, coalesceKey);
+      if (coalesceKey && coalesceKey.startsWith('color:')) {
+        this.designHistory.beginGesture(coalesceKey);
+      }
     },
     onPaletteArm(type) {
       this.armedBlockType =
@@ -546,6 +672,21 @@ export default {
       canvas.onCanvasDropEvent(event);
     },
     onEditorShortcut(event) {
+      const isMod = event.ctrlKey || event.metaKey;
+      const key = String(event.key || '').toLowerCase();
+      const code = String(event.code || '');
+      const isUndoKey = key === 'z' || code === 'KeyZ';
+      const isRedoKey = key === 'y' || code === 'KeyY';
+      if (this.isVisualEditorEnabled && isMod && (isUndoKey || isRedoKey)) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (isRedoKey || (isUndoKey && event.shiftKey)) {
+          this.redoDesign();
+          return;
+        }
+        this.undoDesign();
+        return;
+      }
       if (event.key !== 'Escape') {
         return;
       }
@@ -613,20 +754,31 @@ export default {
       if (!this.selectedBlockId) {
         return;
       }
-      this.pageLayout = updateBlockProps(
-        this.pageLayout,
+      const coalesceKey = coalesceKeyForBlockProps(
         this.selectedBlockId,
         props
       );
+      this.applyDocumentChange(() => {
+        this.pageLayout = updateBlockProps(
+          this.pageLayout,
+          this.selectedBlockId,
+          props
+        );
+      }, coalesceKey);
+      if (coalesceKey && coalesceKey.startsWith('color:')) {
+        this.designHistory.beginGesture(coalesceKey);
+      }
     },
     onRemoveSelectedBlock() {
       if (!this.selectedBlockId) {
         return;
       }
-      this.pageLayout = ensureRequiredSystemBlocks(
-        removeBlock(this.pageLayout, this.selectedBlockId)
-      );
-      this.selectedBlockId = null;
+      this.applyDocumentChange(() => {
+        this.pageLayout = ensureRequiredSystemBlocks(
+          removeBlock(this.pageLayout, this.selectedBlockId)
+        );
+        this.selectedBlockId = null;
+      });
     },
     onBlockImageUpload(payload) {
       const formData = new FormData();
@@ -710,14 +862,16 @@ export default {
         });
     },
     clearImage(key) {
-      this.formFields = {
-        ...this.formFields,
-        [key]: '',
-      };
-      this.fieldErrors = {
-        ...this.fieldErrors,
-        [key]: '',
-      };
+      this.applyDocumentChange(() => {
+        this.formFields = {
+          ...this.formFields,
+          [key]: '',
+        };
+        this.fieldErrors = {
+          ...this.fieldErrors,
+          [key]: '',
+        };
+      });
       this.fieldEdited();
     },
     changeLogo(payload) {
@@ -732,10 +886,12 @@ export default {
         .uploadImageCheckoutFlow(formData)
         .then((response) => {
           const previousUrl = this.formFields[key];
-          this.formFields = {
-            ...this.formFields,
-            [key]: response.url,
-          };
+          this.applyDocumentChange(() => {
+            this.formFields = {
+              ...this.formFields,
+              [key]: response.url,
+            };
+          });
           if (this.isVisualEditorEnabled) {
             return;
           }
@@ -794,6 +950,22 @@ export default {
   color: #8b9bac;
   font-size: 0.75rem;
   margin-right: 1rem;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+}
+
+.history-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-right: 0.75rem;
+}
+
+.history-redo-icon {
+  transform: scaleX(-1);
 }
 
 .modal-body > .modal-container > .bb-aside {

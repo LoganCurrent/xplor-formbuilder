@@ -91,7 +91,7 @@
             @blur="commitSettingEdit('name', $event)"
             @keydown="onSettingKeydown('name', $event)"
           >
-            {{ settingDisplay('name', 'Untitled') }}
+            {{ settingDisplay('name', 'Title') }}
           </div>
           <div
             v-else-if="row.block.type === 'system.title'"
@@ -99,7 +99,7 @@
             :style="textStyle(row.block, { fontSize: 18, fontWeight: 600 })"
             @click.stop="onSettingClick('name', row.block, $event)"
           >
-            {{ settingDisplay('name', 'Untitled') }}
+            {{ settingDisplay('name', 'Title') }}
           </div>
           <div
             v-else-if="
@@ -113,7 +113,7 @@
             @blur="commitSettingEdit('description', $event)"
             @keydown="onSettingKeydown('description', $event)"
           >
-            {{ settingDisplay('description', '') }}
+            {{ settingDisplay('description', 'Description') }}
           </div>
           <div
             v-else-if="row.block.type === 'system.description'"
@@ -121,7 +121,7 @@
             :style="textStyle(row.block, { fontSize: 16 })"
             @click.stop="onSettingClick('description', row.block, $event)"
           >
-            {{ settingDisplay('description', '') }}
+            {{ settingDisplay('description', 'Description') }}
           </div>
           <div
             v-else-if="row.block.type === 'system.price'"
@@ -144,10 +144,7 @@
           <div v-else-if="row.block.type === 'system.checkoutPackage'">
             <div
               class="cta editable-copy"
-              :style="{
-                backgroundColor: settings.button_color || '#00152A',
-                borderColor: settings.button_color || '#00152A',
-              }"
+              :style="checkoutButtonStyle(row.block)"
               @click.stop="onSettingClick('button_text', row.block, $event)"
             >
               <span
@@ -250,10 +247,7 @@
           <div
             v-else-if="row.block.type === 'button'"
             class="custom-button editable-copy"
-            :style="{
-              backgroundColor: prop(row.block, 'backgroundColor', '#00152A'),
-              color: prop(row.block, 'color', '#FFFFFF'),
-            }"
+            :style="buttonStyle(row.block)"
             @click.stop="onEditableClick(row.block, $event)"
           >
             <span
@@ -452,6 +446,7 @@ import {
   canDropInColumn,
   findBlock,
   isCustomBlockType,
+  paddingStyleFromBlock,
   spacingStyleFromBlock,
 } from '@/utils/landingPageLayout';
 import {
@@ -585,9 +580,13 @@ export default {
     },
     formattedPrice() {
       const product = this.settings.product || {};
-      const amount = Number(product.price);
-      if (Number.isNaN(amount)) {
-        return '';
+      const raw = product.price;
+      if (raw == null || raw === '') {
+        return '$XXX';
+      }
+      const amount = Number(raw);
+      if (!Number.isFinite(amount)) {
+        return '$XXX';
       }
       try {
         return amount.toLocaleString(undefined, {
@@ -759,6 +758,20 @@ export default {
       return {
         width: this.prop(block, 'width', 100) + '%',
         ...this.imageMargins(block),
+      };
+    },
+    buttonStyle(block) {
+      return {
+        backgroundColor: this.prop(block, 'backgroundColor', '#00152A'),
+        color: this.prop(block, 'color', '#FFFFFF'),
+        ...paddingStyleFromBlock(block),
+      };
+    },
+    checkoutButtonStyle(block) {
+      return {
+        backgroundColor: this.settings.button_color || '#00152A',
+        borderColor: this.settings.button_color || '#00152A',
+        ...paddingStyleFromBlock(block),
       };
     },
     resolvedFontFamily(block) {
@@ -1256,7 +1269,9 @@ export default {
       }
       if (
         (key === 'email' && (text === '' || text === 'Add email')) ||
-        (key === 'phone' && (text === '' || text === 'Add phone'))
+        (key === 'phone' && (text === '' || text === 'Add phone')) ||
+        (key === 'name' && (text === '' || text === 'Title')) ||
+        (key === 'description' && (text === '' || text === 'Description'))
       ) {
         text = '';
       }

@@ -21,7 +21,11 @@
   </div>
 </template>
 <script>
-import { defaultSpacingForType } from '@/utils/landingPageLayout';
+import {
+  SYSTEM_CHECKOUT,
+  defaultSpacingForType,
+  usesButtonPadding,
+} from '@/utils/landingPageLayout';
 
 export default {
   name: 'LandingPageSpacingFields',
@@ -33,10 +37,6 @@ export default {
   },
   data() {
     return {
-      groups: [
-        { label: 'Margin (px)', prefix: 'margin' },
-        { label: 'Padding (px)', prefix: 'padding' },
-      ],
       edges: [
         { suffix: 'Top', key: 'top', area: 'top', label: 'top' },
         { suffix: 'Right', key: 'right', area: 'right', label: 'right' },
@@ -44,6 +44,21 @@ export default {
         { suffix: 'Left', key: 'left', area: 'left', label: 'left' },
       ],
     };
+  },
+  computed: {
+    groups() {
+      const groups = [{ label: 'Margin (px)', prefix: 'margin' }];
+      if (usesButtonPadding(this.block.type)) {
+        groups.push({
+          label:
+            this.block.type === SYSTEM_CHECKOUT
+              ? 'Button padding (px)'
+              : 'Padding (px)',
+          prefix: 'padding',
+        });
+      }
+      return groups;
+    },
   },
   methods: {
     value(key) {

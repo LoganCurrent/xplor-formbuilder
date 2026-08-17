@@ -42,6 +42,64 @@ describe('LandingPageDesignCanvas.vue', () => {
     expect(wrapper.text()).toContain('Buy now');
     expect(wrapper.find('.name.editable-copy').exists()).toBe(true);
     expect(wrapper.find('.pricing.locked-copy').exists()).toBe(true);
+    expect(wrapper.find('.pricing.locked-copy').text()).toMatch(/\$25/);
+  });
+
+  it('shows $XXX when the package has no numeric price', () => {
+    const wrapper = mountCanvas({
+      checkoutflow: {
+        settings: {
+          ...checkoutflow.settings,
+          product: {},
+        },
+      },
+    });
+    expect(wrapper.find('.pricing.locked-copy').text()).toBe('$XXX');
+  });
+
+  it('shows Title and Description when those fields are empty', () => {
+    const wrapper = mountCanvas({
+      checkoutflow: {
+        settings: {
+          ...checkoutflow.settings,
+          name: '',
+          description: '',
+        },
+      },
+    });
+    expect(wrapper.find('.name').text()).toBe('Title');
+    expect(wrapper.find('.description').text()).toBe('Description');
+  });
+
+  it('does not save Title or Description placeholder copy', async () => {
+    const wrapper = mountCanvas({
+      checkoutflow: {
+        settings: {
+          ...checkoutflow.settings,
+          name: '',
+          description: '',
+        },
+      },
+    });
+    await wrapper.find('.name').trigger('click');
+    await wrapper.vm.$nextTick();
+    const titleEditor = wrapper.find('[data-inline-editor]');
+    titleEditor.element.innerText = 'Title';
+    await titleEditor.trigger('blur');
+    expect(wrapper.emitted('update-setting')[0][0]).toEqual({
+      key: 'name',
+      value: '',
+    });
+
+    await wrapper.find('.description').trigger('click');
+    await wrapper.vm.$nextTick();
+    const descriptionEditor = wrapper.find('[data-inline-editor]');
+    descriptionEditor.element.innerText = 'Description';
+    await descriptionEditor.trigger('blur');
+    expect(wrapper.emitted('update-setting')[1][0]).toEqual({
+      key: 'description',
+      value: '',
+    });
   });
 
   it('keeps header space when the logo is removed', () => {
@@ -158,12 +216,12 @@ describe('LandingPageDesignCanvas.vue', () => {
       expect.objectContaining({
         textAlign: 'center',
         marginBottom: '8px',
-        paddingTop: '0px',
       })
     );
+    expect(wrapper.vm.alignStyle(wrapper.vm.layout.blocks[0]).paddingTop).toBeUndefined();
   });
 
-  it('applies custom margin and padding from block props', () => {
+  it('applies custom margin on the row and padding inside a button', () => {
     const wrapper = mountCanvas();
     const title = {
       ...wrapper.vm.layout.blocks[0],
@@ -172,9 +230,33 @@ describe('LandingPageDesignCanvas.vue', () => {
     expect(wrapper.vm.alignStyle(title)).toEqual(
       expect.objectContaining({
         marginBottom: '32px',
-        paddingLeft: '12px',
       })
     );
+    expect(wrapper.vm.alignStyle(title).paddingLeft).toBeUndefined();
+    const button = {
+      id: 'b-btn',
+      type: 'button',
+      locked: false,
+      props: { text: 'Go', paddingTop: 24, paddingLeft: 40 },
+    };
+    expect(wrapper.vm.buttonStyle(button)).toEqual(
+      expect.objectContaining({
+        paddingTop: '24px',
+        paddingLeft: '40px',
+        paddingRight: '20px',
+        paddingBottom: '12px',
+      })
+    );
+    const checkout = wrapper.vm.layout.blocks.find(
+      (block) => block.type === 'system.checkoutPackage'
+    );
+    expect(wrapper.vm.checkoutButtonStyle(checkout)).toEqual(
+      expect.objectContaining({
+        paddingTop: '12px',
+        paddingRight: '20px',
+      })
+    );
+    expect(wrapper.vm.alignStyle(checkout).paddingTop).toBeUndefined();
   });
 
   it('renders a 2-column grid that can open a column drop gap', async () => {

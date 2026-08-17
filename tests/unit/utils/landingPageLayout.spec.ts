@@ -1,4 +1,5 @@
 import {
+  CUSTOM_BUTTON,
   CUSTOM_COLUMNS,
   CUSTOM_HEADING,
   PAGE_LAYOUT_TEMPLATE_KEY,
@@ -12,6 +13,7 @@ import {
   ensureCheckoutPackageLast,
   insertBlockAfter,
   moveBlockAfter,
+  paddingStyleFromBlock,
   parsePageLayout,
   removeBlock,
   spacingStyleFromBlock,
@@ -83,9 +85,37 @@ describe('landingPageLayout', () => {
       expect.objectContaining({
         marginTop: '20px',
         marginBottom: '8px',
-        paddingLeft: '8px',
       })
     );
+    expect(
+      spacingStyleFromBlock({
+        type: CUSTOM_HEADING,
+        props: { marginTop: 20, paddingLeft: 8 },
+      }).paddingLeft
+    ).toBeUndefined();
+    expect(
+      paddingStyleFromBlock({
+        type: CUSTOM_BUTTON,
+        props: { paddingTop: 24, paddingLeft: 32 },
+      })
+    ).toEqual({
+      paddingTop: '24px',
+      paddingRight: '20px',
+      paddingBottom: '12px',
+      paddingLeft: '32px',
+    });
+    expect(defaultSpacingForType(SYSTEM_CHECKOUT).paddingTop).toBe(12);
+    expect(
+      paddingStyleFromBlock({
+        type: SYSTEM_CHECKOUT,
+        props: { paddingBottom: 28 },
+      })
+    ).toEqual({
+      paddingTop: '12px',
+      paddingRight: '20px',
+      paddingBottom: '28px',
+      paddingLeft: '20px',
+    });
   });
 
   it('inserts a heading into a columns block and does not nest columns', () => {

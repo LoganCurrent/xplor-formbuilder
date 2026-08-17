@@ -8,7 +8,7 @@
     @blur="$emit('commit-setting', 'name', $event)"
     @keydown="$emit('setting-keydown', 'name', $event)"
   >
-    {{ settingDisplay('name', 'Untitled') }}
+    {{ settingDisplay('name', 'Title') }}
   </div>
   <div
     v-else-if="block.type === 'system.title'"
@@ -16,7 +16,7 @@
     :style="textStyle({ fontSize: 18, fontWeight: 600 })"
     @click.stop="$emit('setting-click', 'name', $event)"
   >
-    {{ settingDisplay('name', 'Untitled') }}
+    {{ settingDisplay('name', 'Title') }}
   </div>
   <div
     v-else-if="
@@ -29,7 +29,7 @@
     @blur="$emit('commit-setting', 'description', $event)"
     @keydown="$emit('setting-keydown', 'description', $event)"
   >
-    {{ settingDisplay('description', '') }}
+    {{ settingDisplay('description', 'Description') }}
   </div>
   <div
     v-else-if="block.type === 'system.description'"
@@ -37,7 +37,7 @@
     :style="textStyle({ fontSize: 16 })"
     @click.stop="$emit('setting-click', 'description', $event)"
   >
-    {{ settingDisplay('description', '') }}
+    {{ settingDisplay('description', 'Description') }}
   </div>
   <div
     v-else-if="block.type === 'system.price'"
@@ -60,10 +60,7 @@
   <div v-else-if="block.type === 'system.checkoutPackage'">
     <div
       class="cta editable-copy"
-      :style="{
-        backgroundColor: settings.button_color || '#00152A',
-        borderColor: settings.button_color || '#00152A',
-      }"
+      :style="checkoutButtonStyle"
       @click.stop="$emit('setting-click', 'button_text', $event)"
     >
       <span
@@ -164,10 +161,7 @@
   <div
     v-else-if="block.type === 'button'"
     class="custom-button editable-copy"
-    :style="{
-      backgroundColor: prop('backgroundColor', '#00152A'),
-      color: prop('color', '#FFFFFF'),
-    }"
+    :style="buttonStyle"
     @click.stop="$emit('editable-click', $event)"
   >
     <span
@@ -191,6 +185,7 @@
 </template>
 <script>
 import { cssFontFamily } from '@/utils/landingPageFonts';
+import { paddingStyleFromBlock } from '@/utils/landingPageLayout';
 
 export default {
   name: 'LandingPageCanvasLeaf',
@@ -243,6 +238,20 @@ export default {
       return {
         width: this.prop('width', 100) + '%',
         ...this.imageMargins,
+      };
+    },
+    buttonStyle() {
+      return {
+        backgroundColor: this.prop('backgroundColor', '#00152A'),
+        color: this.prop('color', '#FFFFFF'),
+        ...paddingStyleFromBlock(this.block),
+      };
+    },
+    checkoutButtonStyle() {
+      return {
+        backgroundColor: this.settings.button_color || '#00152A',
+        borderColor: this.settings.button_color || '#00152A',
+        ...paddingStyleFromBlock(this.block),
       };
     },
     blockAlign() {

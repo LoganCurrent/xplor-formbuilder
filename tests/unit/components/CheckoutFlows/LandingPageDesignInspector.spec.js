@@ -85,6 +85,17 @@ describe('LandingPageDesignInspector.vue', () => {
     expect(wrapper.emitted('preview-font')[0][0]).toBe('Roboto');
   });
 
+  it('ends the history gesture after a colour commit', () => {
+    const heading = createCustomBlock(CUSTOM_HEADING);
+    const wrapper = shallowMount(LandingPageDesignInspector, {
+      props: { selectedBlock: heading },
+      ...createDefaultMocks(),
+    });
+    wrapper.vm.commitColor({ color: '#ff0000' });
+    expect(wrapper.emitted('update-props')[0][0]).toEqual({ color: '#ff0000' });
+    expect(wrapper.emitted('end-history-gesture')).toBeTruthy();
+  });
+
   it('emits close from the block inspector header', async () => {
     const heading = createCustomBlock(CUSTOM_HEADING);
     const wrapper = shallowMount(LandingPageDesignInspector, {

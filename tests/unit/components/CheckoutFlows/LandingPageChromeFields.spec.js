@@ -43,4 +43,37 @@ describe('LandingPageChromeFields.vue', () => {
     wrapper.vm.onFontPreview('Roboto');
     expect(wrapper.emitted('preview-font')[0][0]).toBe('Roboto');
   });
+
+  it('emits update-field instead of mutating formFields in place', () => {
+    const wrapper = shallowMount(LandingPageChromeFields, {
+      props: {
+        fields: [
+          {
+            key: 'key-page-color',
+            type: 'color',
+            label: 'Background',
+            order: 2,
+          },
+        ],
+        formFields: { 'key-page-color': '#ffffff' },
+        fieldErrors: {},
+        fontChoices: [],
+      },
+      ...createDefaultMocks(),
+    });
+
+    wrapper.vm.onFieldInput(
+      { key: 'key-page-color', type: 'color' },
+      '#000000'
+    );
+    expect(wrapper.emitted('update-field')[0][0]).toEqual({
+      key: 'key-page-color',
+      value: '#000000',
+      coalesceKey: 'chrome:color:key-page-color',
+    });
+    expect(wrapper.vm.formFields['key-page-color']).toBe('#ffffff');
+
+    wrapper.vm.onFieldCommit({ key: 'key-page-color', type: 'color' });
+    expect(wrapper.emitted('end-history-gesture')).toBeTruthy();
+  });
 });

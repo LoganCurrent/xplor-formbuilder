@@ -6,14 +6,14 @@
         class="name"
         :style="textStyle({ fontSize: 18, fontWeight: 600 })"
       >
-        {{ settingDisplay('name', 'Untitled') }}
+        {{ settingDisplay('name', 'Title') }}
       </div>
       <div
         v-else-if="type === 'system.description'"
         class="description"
         :style="textStyle({ fontSize: 16 })"
       >
-        {{ settingDisplay('description', '') }}
+        {{ settingDisplay('description', 'Description') }}
       </div>
       <div
         v-else-if="type === 'system.price'"
@@ -28,9 +28,7 @@
       <div v-else-if="type === 'system.checkoutPackage'" class="checkout-ghost">
         <div
           class="cta"
-          :style="{
-            backgroundColor: settings.button_color || '#00152A',
-          }"
+          :style="checkoutButtonStyle"
         >
           {{ settingDisplay('button_text', 'Buy now') }}
         </div>
@@ -66,10 +64,7 @@
       <div
         v-else-if="type === 'button'"
         class="custom-button"
-        :style="{
-          backgroundColor: prop('backgroundColor', '#00152A'),
-          color: prop('color', '#FFFFFF'),
-        }"
+        :style="buttonStyle"
       >
         {{ prop('text', 'Click here') }}
       </div>
@@ -90,6 +85,7 @@
 </template>
 <script>
 import { cssFontFamily } from '@/utils/landingPageFonts';
+import { paddingStyleFromBlock } from '@/utils/landingPageLayout';
 
 export default {
   name: 'LandingPageInsertGhost',
@@ -121,6 +117,19 @@ export default {
         width: this.prop('width', 100) + '%',
         marginLeft: 'auto',
         marginRight: 'auto',
+      };
+    },
+    buttonStyle() {
+      return {
+        backgroundColor: this.prop('backgroundColor', '#00152A'),
+        color: this.prop('color', '#FFFFFF'),
+        ...paddingStyleFromBlock(this.block || { type: this.type }),
+      };
+    },
+    checkoutButtonStyle() {
+      return {
+        backgroundColor: this.settings.button_color || '#00152A',
+        ...paddingStyleFromBlock(this.block || { type: this.type }),
       };
     },
   },
