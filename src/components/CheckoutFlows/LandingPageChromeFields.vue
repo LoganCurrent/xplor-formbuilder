@@ -35,14 +35,14 @@
           :error="fieldErrors[field.key]"
         />
 
-        <ApolloSelect
-          v-model="localFields[field.key]"
-          :placeholder="field.placeholder"
+        <LandingPageFontSelect
           v-if="field.type === 'font-family'"
-          style="width: 100%"
-          @change="$emit('validate', localFields[field.key], field)"
-          :choices="fontChoices"
+          :model-value="localFields[field.key]"
+          :placeholder="field.placeholder"
           :error="fieldErrors[field.key]"
+          @update:model-value="localFields[field.key] = $event"
+          @change="$emit('validate', localFields[field.key], field)"
+          @preview="onFontPreview"
         />
 
         <div v-if="field.type === 'image'" class="image-field-actions">
@@ -83,8 +83,13 @@
   </BBForm>
 </template>
 <script>
+import LandingPageFontSelect from '@/components/CheckoutFlows/LandingPageFontSelect.vue';
+
 export default {
   name: 'LandingPageChromeFields',
+  components: {
+    LandingPageFontSelect,
+  },
   props: {
     fields: {
       type: Array,
@@ -114,6 +119,9 @@ export default {
     },
     clearImage(field) {
       this.$emit('clear-image', field.key);
+    },
+    onFontPreview(font) {
+      this.$emit('preview-font', font);
     },
   },
 };

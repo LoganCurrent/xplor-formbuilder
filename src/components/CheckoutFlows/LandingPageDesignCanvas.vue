@@ -6,7 +6,7 @@
       fontFamily: pageFontCss,
     }"
     @dragover.prevent="onBackgroundDragOver"
-    @drop.prevent="onBackgroundDrop"
+    @drop.prevent.stop="onBackgroundDrop"
     @click="onBackgroundClick"
   >
     <link
@@ -44,80 +44,14 @@
           @click.stop="onDropZoneClick(row.gapId)"
         >
           <div class="insert-gap-inner">
-            <div v-if="isGapOpen(row.gapId)" class="insert-ghost" aria-hidden="true">
-              <div
-                v-if="ghostType === 'system.title'"
-                class="name"
-              >{{ settings.name || 'Untitled' }}</div>
-              <div
-                v-else-if="ghostType === 'system.description'"
-                class="description"
-              >{{ settings.description || '' }}</div>
-              <div
-                v-else-if="ghostType === 'system.price'"
-                class="pricing"
-              >{{ formattedPrice }}</div>
-              <div
-                v-else-if="ghostType === 'system.remaining'"
-                class="remaining"
-              >Limited availability</div>
-              <button
-                v-else-if="ghostType === 'system.checkoutPackage'"
-                type="button"
-                class="cta"
-              >{{ settings.button_text || 'Buy now' }}</button>
-              <h2 v-else-if="ghostType === 'heading'" class="custom-heading">
-                {{
-                  draggingBlock
-                    ? prop(draggingBlock, 'text', 'Heading')
-                    : 'Heading'
-                }}
-              </h2>
-              <p v-else-if="ghostType === 'text'" class="custom-text">
-                {{
-                  draggingBlock
-                    ? prop(draggingBlock, 'text', 'Add your text here')
-                    : 'Add your text here'
-                }}
-              </p>
-              <img
-                v-else-if="
-                  ghostType === 'image' &&
-                  draggingBlock &&
-                  prop(draggingBlock, 'src', '')
-                "
-                class="custom-image"
-                :src="prop(draggingBlock, 'src', '')"
-                :alt="prop(draggingBlock, 'alt', '')"
-                :style="imageStyle(draggingBlock)"
-              />
-              <div v-else-if="ghostType === 'image'" class="image-placeholder">
-                Image
-              </div>
-              <button
-                v-else-if="ghostType === 'button'"
-                type="button"
-                class="custom-button"
-              >
-                {{
-                  draggingBlock
-                    ? prop(draggingBlock, 'text', 'Click here')
-                    : 'Click here'
-                }}
-              </button>
-              <hr
-                v-else-if="ghostType === 'divider'"
-                class="custom-divider"
-                style="border-top-width: 1px; border-top-color: #d9e7f0"
-              />
-              <div
-                v-else-if="ghostType === 'columns'"
-                class="columns-ghost"
-              >
-                <div class="column-ghost-cell"></div>
-                <div class="column-ghost-cell"></div>
-              </div>
-            </div>
+            <LandingPageInsertGhost
+              v-if="isGapOpen(row.gapId)"
+              :type="ghostType"
+              :block="draggingBlock"
+              :settings="settings"
+              :formatted-price="formattedPrice"
+              :page-font="pageFontLabel"
+            />
           </div>
         </div>
         <div
@@ -134,6 +68,18 @@
           @dragend="onBlockDragEnd($event)"
           @click.stop="$emit('select', row.block.id)"
         >
+          <button
+            v-if="showsRemoveButton(row.block)"
+            type="button"
+            class="block-remove"
+            aria-label="Remove component"
+            draggable="false"
+            @click.stop="onRemoveBlock(row.block.id)"
+            @mousedown.stop
+            @dragstart.stop.prevent
+          >
+            ×
+          </button>
           <div
             v-if="
               row.block.type === 'system.title' && isEditingSetting('name')
@@ -196,16 +142,13 @@
             }}
           </div>
           <div v-else-if="row.block.type === 'system.checkoutPackage'">
-            <button
-              type="button"
+            <div
               class="cta editable-copy"
               :style="{
                 backgroundColor: settings.button_color || '#00152A',
                 borderColor: settings.button_color || '#00152A',
               }"
-              @click.stop.prevent="
-                onSettingClick('button_text', row.block, $event)
-              "
+              @click.stop="onSettingClick('button_text', row.block, $event)"
             >
               <span
                 v-if="isEditingSetting('button_text')"
@@ -217,7 +160,7 @@
               <span v-else>{{
                 settingDisplay('button_text', 'Buy now')
               }}</span>
-            </button>
+            </div>
             <div class="help-footer">
               Need help? Email us at
               <span
@@ -304,15 +247,14 @@
           >
             Image
           </div>
-          <button
+          <div
             v-else-if="row.block.type === 'button'"
-            type="button"
             class="custom-button editable-copy"
             :style="{
               backgroundColor: prop(row.block, 'backgroundColor', '#00152A'),
               color: prop(row.block, 'color', '#FFFFFF'),
             }"
-            @click.stop.prevent="onEditableClick(row.block, $event)"
+            @click.stop="onEditableClick(row.block, $event)"
           >
             <span
               v-if="isEditing(row.block)"
@@ -322,7 +264,7 @@
               @keydown="onEditorKeydown(row.block, $event)"
             >{{ prop(row.block, 'text', 'Click here') }}</span>
             <span v-else>{{ prop(row.block, 'text', 'Click here') }}</span>
-          </button>
+          </div>
           <hr
             v-else-if="row.block.type === 'divider'"
             class="custom-divider"
@@ -350,7 +292,10 @@
               />
               <div
                 class="column-cell"
-                :class="{ empty: !colBlocks.length }"
+                :class="{
+                  empty: !colBlocks.length,
+                  'drop-target': isColumnCellTarget(row.block.id, colIndex),
+                }"
                 data-column-drop
                 :data-parent-id="row.block.id"
                 :data-column-index="colIndex"
@@ -383,15 +328,16 @@
                   "
                 >
                   <div class="insert-gap-inner">
-                    <div
+                    <LandingPageInsertGhost
                       v-if="
                         isColumnGapOpen(row.block.id, colIndex, colRow.gapId)
                       "
-                      class="insert-ghost"
-                      aria-hidden="true"
-                    >
-                      <div class="ghost-spacer"></div>
-                    </div>
+                      :type="ghostType"
+                      :block="draggingBlock"
+                      :settings="settings"
+                      :formatted-price="formattedPrice"
+                      :page-font="pageFontLabel"
+                    />
                   </div>
                 </div>
                 <div
@@ -407,6 +353,18 @@
                   @dragend="onBlockDragEnd($event)"
                   @click.stop="$emit('select', colRow.block.id)"
                 >
+                  <button
+                    v-if="showsRemoveButton(colRow.block)"
+                    type="button"
+                    class="block-remove"
+                    aria-label="Remove component"
+                    draggable="false"
+                    @click.stop="onRemoveBlock(colRow.block.id)"
+                    @mousedown.stop
+                    @dragstart.stop.prevent
+                  >
+                    x
+                  </button>
                   <LandingPageCanvasLeaf
                     :block="colRow.block"
                     :editing="isEditing(colRow.block)"
@@ -414,6 +372,8 @@
                     :formatted-price="formattedPrice"
                     :editing-setting-key="editingSettingKey"
                     :page-font="pageFontLabel"
+                    :preview-font-family="previewFontFamily"
+                    :preview-block-id="previewBlockId"
                     @editable-click="onEditableClick(colRow.block, $event)"
                     @commit-edit="commitEdit(colRow.block, $event)"
                     @editor-keydown="onEditorKeydown(colRow.block, $event)"
@@ -443,7 +403,7 @@
                 "
               >
                 <div class="insert-gap-inner">
-                  <div
+                  <LandingPageInsertGhost
                     v-if="
                       isColumnGapOpen(
                         row.block.id,
@@ -451,11 +411,12 @@
                         columnTrailingId(colBlocks)
                       )
                     "
-                    class="insert-ghost"
-                    aria-hidden="true"
-                  >
-                    <div class="ghost-spacer"></div>
-                  </div>
+                    :type="ghostType"
+                    :block="draggingBlock"
+                    :settings="settings"
+                    :formatted-price="formattedPrice"
+                    :page-font="pageFontLabel"
+                  />
                 </div>
               </div>
             </div>
@@ -469,16 +430,21 @@
         @click.stop="onDropZoneClick(trailingGapId)"
       >
         <div class="insert-gap-inner">
-          <div
+          <LandingPageInsertGhost
             v-if="isGapOpen(trailingGapId)"
-            class="insert-ghost"
-            aria-hidden="true"
-          >
-            <div class="ghost-spacer"></div>
-          </div>
+            :type="ghostType"
+            :block="draggingBlock"
+            :settings="settings"
+            :formatted-price="formattedPrice"
+            :page-font="pageFontLabel"
+          />
         </div>
       </div>
     </div>
+    <LandingPageDragPreview
+      :active="isDragPreviewActive"
+      :label="dragPreviewLabel"
+    />
   </div>
 </template>
 <script>
@@ -494,11 +460,29 @@ import {
   pageFontLabel,
 } from '@/utils/landingPageFonts';
 import LandingPageCanvasLeaf from '@/components/CheckoutFlows/LandingPageCanvasLeaf.vue';
+import LandingPageInsertGhost from '@/components/CheckoutFlows/LandingPageInsertGhost.vue';
+import LandingPageDragPreview from '@/components/CheckoutFlows/LandingPageDragPreview.vue';
+
+const BLOCK_TYPE_LABELS = {
+  heading: 'Heading',
+  text: 'Text',
+  image: 'Image',
+  button: 'Button',
+  columns: 'Columns',
+  divider: 'Divider',
+  'system.title': 'Title',
+  'system.description': 'Body',
+  'system.price': 'Price',
+  'system.remaining': 'Remaining',
+  'system.checkoutPackage': 'Buy now + footer',
+};
 
 export default {
   name: 'LandingPageDesignCanvas',
   components: {
     LandingPageCanvasLeaf,
+    LandingPageInsertGhost,
+    LandingPageDragPreview,
   },
   props: {
     layout: {
@@ -528,6 +512,14 @@ export default {
     pageCopy: {
       type: Object,
       default: () => ({}),
+    },
+    previewFontFamily: {
+      type: String,
+      default: null,
+    },
+    previewBlockId: {
+      type: String,
+      default: null,
     },
   },
   data() {
@@ -564,6 +556,19 @@ export default {
     ghostType() {
       return this.draggingBlock?.type || this.draggingType || this.armedType;
     },
+    isDragPreviewActive() {
+      return Boolean(this.draggingType || this.draggingBlockId);
+    },
+    dragPreviewLabel() {
+      const typeLabel = BLOCK_TYPE_LABELS[this.ghostType] || 'Component';
+      const block = this.draggingBlock;
+      const text = block && block.props && block.props.text;
+      if (typeof text !== 'string' || !text.trim()) {
+        return typeLabel;
+      }
+      const trimmed = text.trim();
+      return trimmed.length > 28 ? `${trimmed.slice(0, 27)}…` : trimmed;
+    },
     canvasRows() {
       const blocks = this.layout.blocks || [];
       const rows = [];
@@ -594,6 +599,9 @@ export default {
       }
     },
     pageFontLabel() {
+      if (this.previewFontFamily && !this.previewBlockId) {
+        return this.previewFontFamily;
+      }
       return pageFontLabel(this.chrome);
     },
     pageFontCss() {
@@ -601,6 +609,9 @@ export default {
     },
     googleFontHrefs() {
       const labels = new Set([this.pageFontLabel]);
+      if (this.previewFontFamily) {
+        labels.add(this.previewFontFamily);
+      }
       const walk = (blocks) => {
         (blocks || []).forEach((block) => {
           const family = block.props && block.props.fontFamily;
@@ -639,6 +650,14 @@ export default {
         this.activeColumnDrop.parentId === parentId &&
         this.activeColumnDrop.columnIndex === columnIndex &&
         this.activeColumnDrop.afterId === afterId
+      );
+    },
+    isColumnCellTarget(parentId, columnIndex) {
+      return (
+        this.isDropArmed &&
+        this.activeColumnDrop &&
+        this.activeColumnDrop.parentId === parentId &&
+        this.activeColumnDrop.columnIndex === columnIndex
       );
     },
     columnLists(block) {
@@ -742,16 +761,33 @@ export default {
         ...this.imageMargins(block),
       };
     },
+    resolvedFontFamily(block) {
+      if (this.previewBlockId === block.id && this.previewFontFamily) {
+        return this.previewFontFamily;
+      }
+      return this.prop(block, 'fontFamily', this.pageFontLabel);
+    },
     textStyle(block, defaults) {
       return {
         fontSize: `${this.prop(block, 'fontSize', defaults.fontSize)}px`,
         color: this.prop(block, 'color', '#00152A'),
-        fontFamily: cssFontFamily(
-          this.prop(block, 'fontFamily', this.pageFontLabel)
-        ),
+        fontFamily: cssFontFamily(this.resolvedFontFamily(block)),
         fontWeight: this.prop(block, 'fontWeight', defaults.fontWeight || 400),
         textAlign: this.blockAlign(block),
       };
+    },
+    canRemoveBlock(block) {
+      return Boolean(block && isCustomBlockType(block.type));
+    },
+    showsRemoveButton(block) {
+      return (
+        this.canRemoveBlock(block) &&
+        this.selectedBlockId === block.id &&
+        this.draggingBlockId !== block.id
+      );
+    },
+    onRemoveBlock(id) {
+      this.$emit('remove-block', id);
     },
     canDragBlock(block) {
       if (this.isEditing(block)) {
@@ -784,9 +820,23 @@ export default {
       }
       return afterId;
     },
-    onCanvasPointer(event) {
-      if (!this.isDropArmed) {
+    updateDropTargetFromPoint(event) {
+      if (!this.isDropArmed || typeof event?.clientY !== 'number') {
         return;
+      }
+      const card = this.$el?.querySelector?.('.canvas-card');
+      const cardRect = card?.getBoundingClientRect?.();
+      if (cardRect?.height) {
+        if (event.clientY < cardRect.top) {
+          this.activeColumnDrop = null;
+          this.activeAfterId = null;
+          return;
+        }
+        if (event.clientY > cardRect.bottom) {
+          this.activeColumnDrop = null;
+          this.activeAfterId = this.trailingGapId;
+          return;
+        }
       }
       const column = this.columnDropFromPoint(event);
       if (column && canDropInColumn(this.ghostType)) {
@@ -795,6 +845,9 @@ export default {
       }
       this.activeColumnDrop = null;
       this.activeAfterId = this.afterIdAtPoint(event.clientY);
+    },
+    onCanvasPointer(event) {
+      this.updateDropTargetFromPoint(event);
     },
     onCanvasDropEvent(event) {
       this.droppedOnCanvas = true;
@@ -1047,47 +1100,18 @@ export default {
         this.hideDragSource = true;
       }, 0);
     },
-    onBlockDragEnd(event) {
+    onBlockDragEnd() {
       if (this.hideDragTimer) {
         clearTimeout(this.hideDragTimer);
         this.hideDragTimer = null;
       }
-      const id = this.draggingBlockId;
-      const block = this.draggingBlock;
-      const droppedOnCanvas = this.droppedOnCanvas;
       this.draggingBlockId = null;
       this.hideDragSource = false;
       this.activeAfterId = undefined;
       this.activeColumnDrop = null;
       window.setTimeout(() => {
         this.justDragged = false;
-        if (
-          droppedOnCanvas ||
-          this.droppedOnCanvas ||
-          this.isPointerOverForm(event)
-        ) {
-          return;
-        }
-        if (id && block && isCustomBlockType(block.type)) {
-          this.$emit('remove-block', id);
-        }
       }, 0);
-    },
-    isPointerOverForm(event) {
-      if (!event || typeof event.clientX !== 'number') {
-        return false;
-      }
-      const card = this.$el?.querySelector?.('.canvas-card');
-      const rect = card?.getBoundingClientRect?.();
-      if (!rect || (rect.width === 0 && rect.height === 0)) {
-        return false;
-      }
-      return (
-        event.clientX >= rect.left &&
-        event.clientX <= rect.right &&
-        event.clientY >= rect.top &&
-        event.clientY <= rect.bottom
-      );
     },
     isOnForm(event) {
       return Boolean(event.target?.closest?.('.canvas-card'));
@@ -1096,10 +1120,19 @@ export default {
       if (this.isOnForm(event)) {
         return;
       }
+      if (!this.isDropArmed) {
+        return;
+      }
       event.dataTransfer && (event.dataTransfer.dropEffect = 'move');
+      this.updateDropTargetFromPoint(event);
     },
     onBackgroundDrop(event) {
       if (this.isOnForm(event)) {
+        return;
+      }
+      if (this.isDropArmed) {
+        this.updateDropTargetFromPoint(event);
+        this.onCanvasDropEvent(event);
         return;
       }
       this.discardOntoBackground();
@@ -1111,18 +1144,14 @@ export default {
       if (this.armedType) {
         this.$emit('cancel-place');
       }
+      this.$emit('select', null);
     },
     discardOntoBackground() {
       this.droppedOnCanvas = true;
-      const id = this.draggingBlockId;
-      const block = id ? findBlock(this.layout, id) : this.draggingBlock;
       this.draggingBlockId = null;
       this.hideDragSource = false;
       this.activeAfterId = undefined;
       this.activeColumnDrop = null;
-      if (id && block && isCustomBlockType(block.type)) {
-        this.$emit('remove-block', id);
-      }
       if (this.armedType || this.draggingType) {
         this.$emit('cancel-place');
       }
@@ -1160,15 +1189,21 @@ export default {
       if (!this.isInlineEditable(block.type)) {
         return;
       }
-      event?.preventDefault();
       this.$emit('select', block.id);
+      if (this.editingBlockId === block.id && !this.editingSettingKey) {
+        return;
+      }
+      event?.preventDefault();
       this.editingSettingKey = null;
       this.editingBlockId = block.id;
       this.focusInlineEditor();
     },
     startSettingEdit(key, block, event) {
-      event?.preventDefault();
       this.$emit('select', block.id);
+      if (this.editingSettingKey === key && this.editingBlockId === block.id) {
+        return;
+      }
+      event?.preventDefault();
       this.editingSettingKey = key;
       this.editingBlockId = block.id;
       this.focusInlineEditor();
@@ -1254,6 +1289,7 @@ export default {
   padding: 20px 20px 0;
 }
 .block-shell {
+  position: relative;
   cursor: grab;
   border-radius: 4px;
   min-height: 1.5rem;
@@ -1265,16 +1301,29 @@ export default {
   user-select: text;
   cursor: text;
 }
-.canvas-row.row-dragging {
-  visibility: hidden;
-  height: 0;
-  min-height: 0;
-  overflow: hidden;
-  margin: 0;
+.block-remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  z-index: 2;
+  width: 18px;
+  height: 18px;
   padding: 0;
+  border: 1px solid #d0d5db;
+  border-radius: 50%;
+  background: #fff;
+  color: #617080;
+  font-size: 14px;
+  line-height: 16px;
+  cursor: pointer;
 }
-.canvas-row.row-dragging .insert-gap,
+.block-remove:hover {
+  border-color: #c0392b;
+  background: #c0392b;
+  color: #fff;
+}
 .canvas-row.row-dragging .block-shell {
+  visibility: hidden;
   height: 0;
   min-height: 0;
   padding: 0;
@@ -1316,6 +1365,9 @@ export default {
   font-weight: 600;
   border-radius: 4px;
   margin: 0;
+  text-align: center;
+  box-sizing: border-box;
+  white-space: nowrap;
 }
 .custom-button {
   width: auto;
@@ -1327,6 +1379,9 @@ export default {
   border-radius: 4px;
   margin: 0;
   display: inline-block;
+  text-align: center;
+  box-sizing: border-box;
+  white-space: nowrap;
 }
 .help-footer {
   margin: 1rem -20px 0;
@@ -1383,37 +1438,26 @@ export default {
 .column-cell.empty {
   min-height: 2rem;
 }
+.column-cell.drop-target {
+  outline: 2px dashed #1589c2;
+  outline-offset: 2px;
+  background: rgba(21, 137, 194, 0.06);
+  border-radius: 6px;
+}
 .column-divider {
   min-height: 1.25rem;
-}
-.columns-ghost {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.column-ghost-cell {
-  min-height: 2.5rem;
-  border: 1px dashed #d9e7f0;
 }
 .insert-gap {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 0.16s ease;
+  transition: grid-template-rows 0.12s ease;
 }
 .insert-gap.open {
   grid-template-rows: 1fr;
+  margin: 0.35rem 0;
 }
 .insert-gap-inner {
   overflow: hidden;
-}
-.insert-ghost {
-  pointer-events: none;
-  opacity: 0.38;
-  padding: 0.15rem 0.25rem;
-  text-align: center;
-}
-.ghost-spacer {
-  min-height: 2.5rem;
 }
 [data-inline-editor] {
   outline: none;

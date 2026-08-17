@@ -44,9 +44,15 @@
                   @validate="validateField"
                   @upload="changeLogo"
                   @clear-image="clearImage"
+                  @preview-font="onPageFontPreview"
                 />
               </aside>
-              <main class="bb-main">
+              <main
+                class="bb-main"
+                @click="onPreviewPaneClick"
+                @dragover.prevent="onPreviewPaneDragOver"
+                @drop.prevent="onPreviewPaneDrop"
+              >
                 <div class="heading">Preview</div>
                 <div class="preview" ref="previewWrap">
                   <div class="browser-container">
@@ -64,6 +70,7 @@
                   </div>
                   <LandingPageDesignCanvas
                     v-if="isVisualEditorEnabled"
+                    ref="designCanvas"
                     :layout="pageLayout"
                     :checkoutflow="checkoutflow"
                     :chrome="formFields"
@@ -71,6 +78,8 @@
                     :armed-type="armedBlockType"
                     :dragging-type="draggingType"
                     :page-copy="pageCopy"
+                    :preview-font-family="previewFontFamily"
+                    :preview-block-id="previewBlockId"
                     @select="selectedBlockId = $event"
                     @drop="onCanvasDrop"
                     @move="onCanvasMove"
@@ -92,7 +101,7 @@
               </main>
               <aside
                 v-if="isVisualEditorEnabled"
-                class="bb-aside inspector-col"
+                class="bb-aside side-width inspector-col"
               >
                 <LandingPageDesignInspector
                   :selected-block="selectedBlock"
@@ -103,6 +112,7 @@
                   @remove="onRemoveSelectedBlock"
                   @upload-image="onBlockImageUpload"
                   @close="selectedBlockId = null"
+                  @preview-font="onBlockFontPreview"
                 >
                   <LandingPageChromeFields
                     :fields="fieldsComputed"
@@ -112,6 +122,7 @@
                     @validate="validateField"
                     @upload="changeLogo"
                     @clear-image="clearImage"
+                    @preview-font="onPageFontPreview"
                   />
                 </LandingPageDesignInspector>
               </aside>
@@ -196,6 +207,8 @@ export default {
       selectedBlockId: null,
       armedBlockType: null,
       draggingType: null,
+      previewPageFont: null,
+      previewBlockFont: null,
       dropSlots: [],
       activeDropAfterId: undefined,
       iframeReady: false,
@@ -325,6 +338,12 @@ export default {
     },
     selectedBlock() {
       return findBlock(this.pageLayout, this.selectedBlockId);
+    },
+    previewFontFamily() {
+      return this.previewBlockFont || this.previewPageFont || null;
+    },
+    previewBlockId() {
+      return this.previewBlockFont ? this.selectedBlockId : null;
     },
   },
   methods: {
@@ -480,6 +499,51 @@ export default {
     onPaletteArm(type) {
       this.armedBlockType =
         this.armedBlockType === type ? null : type;
+    },
+    onPreviewPaneClick(event) {
+      if (event.target?.closest?.('.canvas-card')) {
+        return;
+      }
+      this.selectedBlockId = null;
+    },
+    onPageFontPreview(font) {
+      this.previewPageFont = font;
+      this.previewBlockFont = null;
+    },
+    onBlockFontPreview(font) {
+      this.previewBlockFont = font;
+      this.previewPageFont = null;
+    },
+    previewCanvas() {
+      return this.$refs.designCanvas;
+    },
+    onPreviewPaneDragOver(event) {
+      if (event.target?.closest?.('.design-canvas')) {
+        return;
+      }
+      const canvas = this.previewCanvas();
+      if (
+        !canvas?.isDropArmed ||
+        typeof canvas.updateDropTargetFromPoint !== 'function'
+      ) {
+        return;
+      }
+      event.dataTransfer && (event.dataTransfer.dropEffect = 'move');
+      canvas.updateDropTargetFromPoint(event);
+    },
+    onPreviewPaneDrop(event) {
+      if (event.target?.closest?.('.design-canvas')) {
+        return;
+      }
+      const canvas = this.previewCanvas();
+      if (
+        !canvas?.isDropArmed ||
+        typeof canvas.onCanvasDropEvent !== 'function'
+      ) {
+        return;
+      }
+      canvas.updateDropTargetFromPoint(event);
+      canvas.onCanvasDropEvent(event);
     },
     onEditorShortcut(event) {
       if (event.key !== 'Escape') {
@@ -933,18 +997,16 @@ iframe.preview-rendering.mobile {
   display: flex;
 }
 
-.palette-col {
-  min-width: 14rem;
-  max-width: 16rem;
-  height: calc(100vh - 3.75rem);
-  min-height: calc(100vh - 3.75rem);
-  padding: 1.5rem;
+.side-width,
+.inspector-col {
+  width: 20%;
+  min-width: 16rem;
   overflow-y: auto;
 }
 
-.inspector-col {
-  min-width: 18rem;
-  max-width: 22rem;
+.palette-col {
+  min-width: 14rem;
+  max-width: 16rem;
   height: calc(100vh - 3.75rem);
   min-height: calc(100vh - 3.75rem);
   padding: 1.5rem;

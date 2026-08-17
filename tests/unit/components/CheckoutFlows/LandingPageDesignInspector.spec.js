@@ -73,12 +73,16 @@ describe('LandingPageDesignInspector.vue', () => {
     expect(wrapper.vm.propValue('fontFamily', wrapper.vm.pageFont)).toBe(
       'Open Sans'
     );
-    expect(wrapper.vm.fontChoices.some((item) => item.value === 'Avenir')).toBe(
-      true
-    );
-    expect(
-      wrapper.vm.fontChoices.some((item) => item.value === 'Open Sans')
-    ).toBe(true);
+  });
+
+  it('emits preview-font while hovering a font option', () => {
+    const heading = createCustomBlock(CUSTOM_HEADING);
+    const wrapper = shallowMount(LandingPageDesignInspector, {
+      props: { selectedBlock: heading },
+      ...createDefaultMocks(),
+    });
+    wrapper.vm.onFontPreview('Roboto');
+    expect(wrapper.emitted('preview-font')[0][0]).toBe('Roboto');
   });
 
   it('emits close from the block inspector header', async () => {

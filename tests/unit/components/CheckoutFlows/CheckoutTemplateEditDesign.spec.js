@@ -428,6 +428,59 @@ describe('CheckoutTemplateEditDesign.vue', () => {
       expect(wrapper.vm.selectedBlockId).toBeNull();
     });
 
+    it('deselects when the preview pane is clicked outside the form', () => {
+      const wrapper = mountVisualEditor();
+      wrapper.vm.selectedBlockId = 'sys-title';
+      wrapper.vm.onPreviewPaneClick({
+        target: { closest: () => null },
+      });
+      expect(wrapper.vm.selectedBlockId).toBeNull();
+    });
+
+    it('keeps the selection when the form is clicked', () => {
+      const wrapper = mountVisualEditor();
+      wrapper.vm.selectedBlockId = 'sys-title';
+      wrapper.vm.onPreviewPaneClick({
+        target: {
+          closest: (selector) => (selector === '.canvas-card' ? {} : null),
+        },
+      });
+      expect(wrapper.vm.selectedBlockId).toBe('sys-title');
+    });
+
+    it('forwards preview pane drags to the canvas drop target', () => {
+      const wrapper = mountVisualEditor();
+      const canvas = {
+        isDropArmed: true,
+        updateDropTargetFromPoint: jest.fn(),
+        onCanvasDropEvent: jest.fn(),
+      };
+      jest.spyOn(wrapper.vm, 'previewCanvas').mockReturnValue(canvas);
+      const event = {
+        target: { closest: () => null },
+        clientX: 400,
+        clientY: 20,
+        dataTransfer: {},
+      };
+      wrapper.vm.onPreviewPaneDragOver(event);
+      expect(canvas.updateDropTargetFromPoint).toHaveBeenCalledWith(event);
+      wrapper.vm.onPreviewPaneDrop(event);
+      expect(canvas.onCanvasDropEvent).toHaveBeenCalledWith(event);
+    });
+
+    it('previews a hovered font on the page or selected component', () => {
+      const wrapper = mountVisualEditor();
+      wrapper.vm.onPageFontPreview('Roboto');
+      expect(wrapper.vm.previewFontFamily).toBe('Roboto');
+      expect(wrapper.vm.previewBlockId).toBeNull();
+      wrapper.vm.selectedBlockId = 'sys-title';
+      wrapper.vm.onBlockFontPreview('Open Sans');
+      expect(wrapper.vm.previewFontFamily).toBe('Open Sans');
+      expect(wrapper.vm.previewBlockId).toBe('sys-title');
+      wrapper.vm.onBlockFontPreview(null);
+      expect(wrapper.vm.previewFontFamily).toBeNull();
+    });
+
     it('cancels an armed palette component when Escape is pressed', () => {
       const wrapper = mountVisualEditor();
       wrapper.vm.armedBlockType = 'text';

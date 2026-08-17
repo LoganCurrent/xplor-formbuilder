@@ -58,14 +58,13 @@
     }}
   </div>
   <div v-else-if="block.type === 'system.checkoutPackage'">
-    <button
-      type="button"
+    <div
       class="cta editable-copy"
       :style="{
         backgroundColor: settings.button_color || '#00152A',
         borderColor: settings.button_color || '#00152A',
       }"
-      @click.stop.prevent="$emit('setting-click', 'button_text', $event)"
+      @click.stop="$emit('setting-click', 'button_text', $event)"
     >
       <span
         v-if="isEditingSetting('button_text')"
@@ -75,7 +74,7 @@
         @keydown="$emit('setting-keydown', 'button_text', $event)"
       >{{ settingDisplay('button_text', 'Buy now') }}</span>
       <span v-else>{{ settingDisplay('button_text', 'Buy now') }}</span>
-    </button>
+    </div>
     <div class="help-footer">
       Need help? Email us at
       <span
@@ -162,15 +161,14 @@
   >
     Image
   </div>
-  <button
+  <div
     v-else-if="block.type === 'button'"
-    type="button"
     class="custom-button editable-copy"
     :style="{
       backgroundColor: prop('backgroundColor', '#00152A'),
       color: prop('color', '#FFFFFF'),
     }"
-    @click.stop.prevent="$emit('editable-click', $event)"
+    @click.stop="$emit('editable-click', $event)"
   >
     <span
       v-if="editing"
@@ -180,7 +178,7 @@
       @keydown="$emit('editor-keydown', $event)"
     >{{ prop('text', 'Click here') }}</span>
     <span v-else>{{ prop('text', 'Click here') }}</span>
-  </button>
+  </div>
   <hr
     v-else-if="block.type === 'divider'"
     class="custom-divider"
@@ -221,6 +219,14 @@ export default {
       type: String,
       default: 'Avenir',
     },
+    previewFontFamily: {
+      type: String,
+      default: null,
+    },
+    previewBlockId: {
+      type: String,
+      default: null,
+    },
   },
   computed: {
     imageMargins() {
@@ -260,10 +266,14 @@ export default {
       return value == null || value === '' ? fallback : value;
     },
     textStyle(defaults) {
+      const family =
+        this.previewBlockId === this.block.id && this.previewFontFamily
+          ? this.previewFontFamily
+          : this.prop('fontFamily', this.pageFont);
       return {
         fontSize: `${this.prop('fontSize', defaults.fontSize)}px`,
         color: this.prop('color', '#00152A'),
-        fontFamily: cssFontFamily(this.prop('fontFamily', this.pageFont)),
+        fontFamily: cssFontFamily(family),
         fontWeight: this.prop('fontWeight', defaults.fontWeight || 400),
         textAlign: this.blockAlign,
       };
@@ -301,6 +311,9 @@ export default {
   font-weight: 600;
   border-radius: 4px;
   margin: 0;
+  text-align: center;
+  box-sizing: border-box;
+  white-space: nowrap;
 }
 .help-footer {
   margin: 1rem 0 0;
@@ -340,6 +353,9 @@ export default {
   border-radius: 4px;
   margin: 0;
   display: inline-block;
+  text-align: center;
+  box-sizing: border-box;
+  white-space: nowrap;
 }
 .custom-image {
   display: block;

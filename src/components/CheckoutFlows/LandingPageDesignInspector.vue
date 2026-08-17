@@ -95,12 +95,11 @@
         </BBFormItem>
         <BBFormItem v-if="showsTypography">
           <label>Font</label>
-          <ApolloSelect
+          <LandingPageFontSelect
             :model-value="propValue('fontFamily', pageFont || 'Avenir')"
-            :choices="fontChoices"
-            style="width: 100%"
             @update:model-value="patch({ fontFamily: $event })"
             @change="patch({ fontFamily: $event })"
+            @preview="onFontPreview"
           />
         </BBFormItem>
         <BBFormItem v-if="selectedCustomBlock.type === 'image'">
@@ -242,12 +241,11 @@
         </BBFormItem>
         <BBFormItem v-if="showsSystemTypography">
           <label>Font</label>
-          <ApolloSelect
+          <LandingPageFontSelect
             :model-value="propValue('fontFamily', pageFont || 'Avenir')"
-            :choices="fontChoices"
-            style="width: 100%"
             @update:model-value="patch({ fontFamily: $event })"
             @change="patch({ fontFamily: $event })"
+            @preview="onFontPreview"
           />
         </BBFormItem>
         <LandingPageSpacingFields
@@ -264,12 +262,13 @@
 </template>
 <script>
 import { isCustomBlockType } from '@/utils/landingPageLayout';
-import { landingPageFontOptions } from '@/utils/landingPageFonts';
+import LandingPageFontSelect from '@/components/CheckoutFlows/LandingPageFontSelect.vue';
 import LandingPageSpacingFields from '@/components/CheckoutFlows/LandingPageSpacingFields.vue';
 
 export default {
   name: 'LandingPageDesignInspector',
   components: {
+    LandingPageFontSelect,
     LandingPageSpacingFields,
   },
   props: {
@@ -352,9 +351,6 @@ export default {
       const type = this.selectedCustomBlock?.type;
       return type === 'heading' || type === 'text';
     },
-    fontChoices() {
-      return landingPageFontOptions();
-    },
     alignChoices() {
       return [
         { label: 'Left', value: 'left' },
@@ -388,6 +384,9 @@ export default {
     },
     patch(props) {
       this.$emit('update-props', props);
+    },
+    onFontPreview(font) {
+      this.$emit('preview-font', font);
     },
     patchSetting(key, value) {
       this.$emit('update-setting', { key, value });

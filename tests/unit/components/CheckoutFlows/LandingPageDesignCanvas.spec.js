@@ -15,6 +15,7 @@ const checkoutflow = {
 };
 
 function mountCanvas(props = {}) {
+  const mocks = createDefaultMocks();
   return shallowMount(LandingPageDesignCanvas, {
     props: {
       layout: createDefaultLayout(),
@@ -22,7 +23,14 @@ function mountCanvas(props = {}) {
       chrome: {},
       ...props,
     },
-    ...createDefaultMocks(),
+    ...mocks,
+    global: {
+      ...mocks.global,
+      stubs: {
+        ...(mocks.global.stubs || {}),
+        LandingPageInsertGhost: false,
+      },
+    },
   });
 }
 
@@ -53,6 +61,30 @@ describe('LandingPageDesignCanvas.vue', () => {
     expect(wrapper.vm.textStyle(wrapper.vm.layout.blocks[0], { fontSize: 18 }).fontFamily).toContain(
       'Open Sans'
     );
+  });
+
+  it('previews a hovered page font on the canvas', () => {
+    const wrapper = mountCanvas({
+      chrome: { 'key-page-font-family': 'Avenir' },
+      previewFontFamily: 'Roboto',
+    });
+    expect(wrapper.vm.pageFontLabel).toBe('Roboto');
+    expect(
+      wrapper.vm.textStyle(wrapper.vm.layout.blocks[0], { fontSize: 18 }).fontFamily
+    ).toContain('Roboto');
+  });
+
+  it('previews a hovered font on the selected component only', () => {
+    const layout = createDefaultLayout();
+    const wrapper = mountCanvas({
+      layout,
+      chrome: { 'key-page-font-family': 'Avenir' },
+      previewFontFamily: 'Roboto',
+      previewBlockId: 'sys-title',
+    });
+    expect(wrapper.vm.pageFontLabel).toBe('Avenir');
+    expect(wrapper.vm.resolvedFontFamily(layout.blocks[0])).toBe('Roboto');
+    expect(wrapper.vm.resolvedFontFamily(layout.blocks[1])).toBe('Avenir');
   });
 
   it('emits select when a system block is clicked', async () => {
@@ -174,6 +206,8 @@ describe('LandingPageDesignCanvas.vue', () => {
       columnIndex: 0,
       afterId: null,
     });
+    expect(wrapper.find('.insert-ghost').text()).toContain('Heading');
+    expect(wrapper.find('.column-cell.drop-target').exists()).toBe(true);
   });
 
   it('emits move when a default title is dropped into a column', () => {
@@ -246,7 +280,7 @@ describe('LandingPageDesignCanvas.vue', () => {
     });
   });
 
-  it('collapses the original block while it is being dragged', async () => {
+  it('hides the original block while it is being dragged', async () => {
     const wrapper = mountCanvas();
     wrapper.vm.draggingBlockId = 'sys-title';
     wrapper.vm.hideDragSource = true;
@@ -255,7 +289,7 @@ describe('LandingPageDesignCanvas.vue', () => {
     expect(wrapper.find('.row-dragging .name').exists()).toBe(true);
   });
 
-  it('emits remove-block when a custom component is dropped off the form', async () => {
+  it('does not delete a custom component when it is dropped off the form', async () => {
     const layout = createDefaultLayout();
     layout.blocks.splice(1, 0, {
       id: 'b-img',
@@ -268,7 +302,7 @@ describe('LandingPageDesignCanvas.vue', () => {
     wrapper.vm.droppedOnCanvas = false;
     wrapper.vm.onBlockDragEnd({ clientX: -20, clientY: -20 });
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(wrapper.emitted('remove-block')[0][0]).toBe('b-img');
+    expect(wrapper.emitted('remove-block')).toBeFalsy();
   });
 
   it('does not delete a custom component released over the form', async () => {
@@ -296,7 +330,82 @@ describe('LandingPageDesignCanvas.vue', () => {
     expect(wrapper.emitted('remove-block')).toBeFalsy();
   });
 
-  it('deletes a custom component dropped on the page background', () => {
+  it('keeps a custom component dropped within 50px of the form', async () => {
+    const layout = createDefaultLayout();
+    layout.blocks.splice(1, 0, {
+      id: 'b-text',
+      type: 'text',
+      locked: false,
+      props: { text: 'Hello' },
+    });
+    const wrapper = mountCanvas({ layout });
+    wrapper.find('.canvas-card').element.getBoundingClientRect = () => ({
+      left: 100,
+      top: 100,
+      right: 500,
+      bottom: 500,
+      width: 400,
+      height: 400,
+    });
+    wrapper.vm.draggingBlockId = 'b-text';
+    wrapper.vm.droppedOnCanvas = false;
+    wrapper.vm.onBlockDragEnd({ clientX: 60, clientY: 200 });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(wrapper.emitted('remove-block')).toBeFalsy();
+  });
+
+  it('places a custom component dropped in the side padding onto the form', () => {
+    const layout = createDefaultLayout();
+    layout.blocks.splice(1, 0, {
+      id: 'b-text',
+      type: 'text',
+      locked: false,
+      props: { text: 'Hello' },
+    });
+    const wrapper = mountCanvas({ layout });
+    wrapper.find('.canvas-card').element.getBoundingClientRect = () => ({
+      left: 100,
+      top: 100,
+      right: 500,
+      bottom: 500,
+      width: 400,
+      height: 400,
+    });
+    wrapper.vm.draggingBlockId = 'b-text';
+    wrapper.vm.onBackgroundDrop({
+      target: { closest: () => null },
+      clientX: 60,
+      clientY: 200,
+    });
+    expect(wrapper.emitted('remove-block')).toBeFalsy();
+    expect(wrapper.emitted('move')[0][0].id).toBe('b-text');
+  });
+
+  it('does not delete a custom component dropped more than 50px from the form', async () => {
+    const layout = createDefaultLayout();
+    layout.blocks.splice(1, 0, {
+      id: 'b-text',
+      type: 'text',
+      locked: false,
+      props: { text: 'Hello' },
+    });
+    const wrapper = mountCanvas({ layout });
+    wrapper.find('.canvas-card').element.getBoundingClientRect = () => ({
+      left: 100,
+      top: 100,
+      right: 500,
+      bottom: 500,
+      width: 400,
+      height: 400,
+    });
+    wrapper.vm.draggingBlockId = 'b-text';
+    wrapper.vm.droppedOnCanvas = false;
+    wrapper.vm.onBlockDragEnd({ clientX: 40, clientY: 200 });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(wrapper.emitted('remove-block')).toBeFalsy();
+  });
+
+  it('does not delete a custom component dropped on the page background', () => {
     const layout = createDefaultLayout();
     layout.blocks.splice(1, 0, {
       id: 'b-text',
@@ -309,7 +418,7 @@ describe('LandingPageDesignCanvas.vue', () => {
     wrapper.vm.onBackgroundDrop({
       target: { closest: () => null },
     });
-    expect(wrapper.emitted('remove-block')[0][0]).toBe('b-text');
+    expect(wrapper.emitted('remove-block')).toBeFalsy();
   });
 
   it('does not delete original form fields when they are dropped off the form', async () => {
@@ -319,6 +428,52 @@ describe('LandingPageDesignCanvas.vue', () => {
     wrapper.vm.onBlockDragEnd({ clientX: -20, clientY: -20 });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(wrapper.emitted('remove-block')).toBeFalsy();
+  });
+
+  it('emits remove-block when the component x button is clicked', async () => {
+    const layout = createDefaultLayout();
+    layout.blocks.splice(1, 0, {
+      id: 'b-text',
+      type: 'text',
+      locked: false,
+      props: { text: 'Hello' },
+    });
+    const wrapper = mountCanvas({ layout, selectedBlockId: 'b-text' });
+    await wrapper.find('.block-remove').trigger('click');
+    expect(wrapper.emitted('remove-block')[0][0]).toBe('b-text');
+  });
+
+  it('only shows the remove button on the selected component', () => {
+    const layout = createDefaultLayout();
+    layout.blocks.splice(1, 0, {
+      id: 'b-text',
+      type: 'text',
+      locked: false,
+      props: { text: 'Hello' },
+    });
+    const wrapper = mountCanvas({ layout });
+    expect(wrapper.find('.block-remove').exists()).toBe(false);
+  });
+
+  it('does not show a remove button on original form fields', () => {
+    const wrapper = mountCanvas();
+    expect(wrapper.find('.block-remove').exists()).toBe(false);
+  });
+
+  it('deselects when the page background is clicked', () => {
+    const wrapper = mountCanvas({ selectedBlockId: 'sys-title' });
+    wrapper.vm.onBackgroundClick({
+      target: { closest: () => null },
+    });
+    expect(wrapper.emitted('select')[0][0]).toBeNull();
+  });
+
+  it('does not deselect when the form is clicked', () => {
+    const wrapper = mountCanvas({ selectedBlockId: 'sys-title' });
+    wrapper.vm.onBackgroundClick({
+      target: { closest: (selector) => (selector === '.canvas-card' ? {} : null) },
+    });
+    expect(wrapper.emitted('select')).toBeFalsy();
   });
 
   it('treats a drop on the column divider as a drop into the nearest column', () => {
@@ -392,5 +547,109 @@ describe('LandingPageDesignCanvas.vue', () => {
       key: 'email',
       value: 'help@example.com',
     });
+  });
+
+  it('does not reselect buy now text when space is pressed while editing', async () => {
+    const wrapper = mountCanvas();
+    await wrapper.find('.cta').trigger('click');
+    await wrapper.vm.$nextTick();
+    expect(wrapper.vm.editingSettingKey).toBe('button_text');
+    const focusSpy = jest.spyOn(wrapper.vm, 'focusInlineEditor');
+    const editor = wrapper.find('[data-inline-editor]');
+    await editor.trigger('keydown', { key: ' ' });
+    await wrapper.find('.cta').trigger('click');
+    expect(focusSpy).not.toHaveBeenCalled();
+    expect(wrapper.vm.editingSettingKey).toBe('button_text');
+    expect(wrapper.emitted('update-setting')).toBeFalsy();
+  });
+
+  it('does not reselect custom button text when space is pressed while editing', async () => {
+    const layout = createDefaultLayout();
+    layout.blocks.splice(1, 0, {
+      id: 'b-btn',
+      type: 'button',
+      locked: false,
+      props: { text: 'Click here' },
+    });
+    const wrapper = mountCanvas({ layout });
+    await wrapper.find('.custom-button').trigger('click');
+    await wrapper.vm.$nextTick();
+    expect(wrapper.vm.editingBlockId).toBe('b-btn');
+    const focusSpy = jest.spyOn(wrapper.vm, 'focusInlineEditor');
+    const editor = wrapper.find('[data-inline-editor]');
+    await editor.trigger('keydown', { key: ' ' });
+    await wrapper.find('.custom-button').trigger('click');
+    expect(focusSpy).not.toHaveBeenCalled();
+    expect(wrapper.vm.editingBlockId).toBe('b-btn');
+    expect(wrapper.emitted('update-text')).toBeFalsy();
+  });
+
+  it('shows the top drop slot when dragging anywhere above the form', async () => {
+    const wrapper = mountCanvas();
+    wrapper.find('.canvas-card').element.getBoundingClientRect = () => ({
+      top: 86,
+      left: 100,
+      right: 700,
+      bottom: 500,
+      width: 600,
+      height: 414,
+    });
+    wrapper.vm.draggingBlockId = 'sys-checkout';
+    wrapper.vm.onBackgroundDragOver({
+      clientX: 400,
+      clientY: 20,
+      target: { closest: () => null },
+    });
+    expect(wrapper.vm.activeAfterId).toBe(null);
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('.insert-gap.open').exists()).toBe(true);
+    expect(wrapper.find('.insert-ghost').text()).toContain('Buy now');
+    expect(wrapper.find('.insert-ghost').text()).toContain('Need help?');
+  });
+
+  it('shows the bottom drop slot when dragging anywhere below the form', async () => {
+    const wrapper = mountCanvas({ draggingType: 'heading' });
+    wrapper.find('.canvas-card').element.getBoundingClientRect = () => ({
+      top: 86,
+      left: 100,
+      right: 700,
+      bottom: 500,
+      width: 600,
+      height: 414,
+    });
+    wrapper.vm.onBackgroundDragOver({
+      clientX: 400,
+      clientY: 640,
+      target: { closest: () => null },
+    });
+    expect(wrapper.vm.activeAfterId).toBe(wrapper.vm.trailingGapId);
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('.insert-ghost').text()).toContain('Heading');
+  });
+
+  it('shows a drop preview at the bottom of the form', async () => {
+    const wrapper = mountCanvas({ draggingType: 'heading' });
+    wrapper.vm.activeAfterId = wrapper.vm.trailingGapId;
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('.insert-ghost').text()).toContain('Heading');
+  });
+
+  it('uses the dragged block copy as the pointer label', () => {
+    const layout = createDefaultLayout();
+    layout.blocks.splice(1, 0, {
+      id: 'b-h',
+      type: 'heading',
+      locked: false,
+      props: { text: 'Welcome to camp' },
+    });
+    const wrapper = mountCanvas({ layout });
+    wrapper.vm.draggingBlockId = 'b-h';
+    expect(wrapper.vm.isDragPreviewActive).toBe(true);
+    expect(wrapper.vm.dragPreviewLabel).toBe('Welcome to camp');
+  });
+
+  it('labels a new palette drag with the component name', () => {
+    const wrapper = mountCanvas({ draggingType: 'button' });
+    expect(wrapper.vm.dragPreviewLabel).toBe('Button');
   });
 });
