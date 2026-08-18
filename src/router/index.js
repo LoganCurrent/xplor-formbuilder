@@ -793,6 +793,12 @@ const router = createRouter({
       component: () => import('@/components/XcsHorizontalBuilderDemo.vue'),
     },
     {
+      path: '/demo/landing-page',
+      name: 'landing page editor demo',
+      component: () =>
+        import('@/components/CheckoutFlows/LandingPageEditorDemo.vue'),
+    },
+    {
       path: '/health',
       name: 'health',
       component: {

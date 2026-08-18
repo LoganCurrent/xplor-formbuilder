@@ -39,6 +39,7 @@ export default defineConfig(({ mode }) => {
       host: 'localhost',
       port: 8080,
       strictPort: true,
+      allowedHosts: ['.ngrok-free.dev', '.ngrok.io', '.ngrok.app'],
     },
     build: {
       rollupOptions: {

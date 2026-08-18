@@ -97,6 +97,7 @@ export const ACCOUNT_AGNOSTIC_PATHS = new Set([
   '/confirm/email/:uuid',
   '/confirm/invitation/:uuid',
   '/health',
+  '/demo/landing-page',
   ACCOUNT_PICKER_PATH,
 ]);
 

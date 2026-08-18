@@ -88,11 +88,10 @@
             class="name editable-copy"
             :style="textStyle(row.block, { fontSize: 18, fontWeight: 600 })"
             contenteditable="true"
+            @input="onLiveSettingInput('name', $event)"
             @blur="commitSettingEdit('name', $event)"
             @keydown="onSettingKeydown('name', $event)"
-          >
-            {{ settingDisplay('name', 'Title') }}
-          </div>
+          ></div>
           <div
             v-else-if="row.block.type === 'system.title'"
             class="name editable-copy"
@@ -110,11 +109,10 @@
             class="description editable-copy"
             :style="textStyle(row.block, { fontSize: 16 })"
             contenteditable="true"
+            @input="onLiveSettingInput('description', $event)"
             @blur="commitSettingEdit('description', $event)"
             @keydown="onSettingKeydown('description', $event)"
-          >
-            {{ settingDisplay('description', 'Description') }}
-          </div>
+          ></div>
           <div
             v-else-if="row.block.type === 'system.description'"
             class="description editable-copy"
@@ -151,9 +149,10 @@
                 v-if="isEditingSetting('button_text')"
                 data-inline-editor
                 contenteditable="true"
+                @input="onLiveSettingInput('button_text', $event)"
                 @blur="commitSettingEdit('button_text', $event)"
                 @keydown="onSettingKeydown('button_text', $event)"
-              >{{ settingDisplay('button_text', 'Buy now') }}</span>
+              ></span>
               <span v-else>{{
                 settingDisplay('button_text', 'Buy now')
               }}</span>
@@ -165,9 +164,10 @@
                 data-inline-editor
                 class="contact-value editable-copy"
                 contenteditable="true"
+                @input="onLiveSettingInput('email', $event)"
                 @blur="commitSettingEdit('email', $event)"
                 @keydown="onSettingKeydown('email', $event)"
-              >{{ settingDisplay('email', '') }}</span>
+              ></span>
               <span
                 v-else
                 class="contact-value editable-copy"
@@ -180,9 +180,10 @@
                 data-inline-editor
                 class="contact-value editable-copy"
                 contenteditable="true"
+                @input="onLiveSettingInput('phone', $event)"
                 @blur="commitSettingEdit('phone', $event)"
                 @keydown="onSettingKeydown('phone', $event)"
-              >{{ settingDisplay('phone', '') }}</span>
+              ></span>
               <span
                 v-else
                 class="contact-value editable-copy"
@@ -197,11 +198,10 @@
             class="custom-heading editable-copy"
             :style="textStyle(row.block, { fontSize: 24, fontWeight: 600 })"
             contenteditable="true"
+            @input="onLiveBlockInput(row.block, $event)"
             @blur="commitEdit(row.block, $event)"
             @keydown="onEditorKeydown(row.block, $event)"
-          >
-            {{ prop(row.block, 'text', 'Heading') }}
-          </h2>
+          ></h2>
           <h2
             v-else-if="row.block.type === 'heading'"
             class="custom-heading editable-copy"
@@ -216,11 +216,10 @@
             class="custom-text editable-copy"
             :style="textStyle(row.block, { fontSize: 16 })"
             contenteditable="true"
+            @input="onLiveBlockInput(row.block, $event)"
             @blur="commitEdit(row.block, $event)"
             @keydown="onEditorKeydown(row.block, $event)"
-          >
-            {{ prop(row.block, 'text', 'Add your text here') }}
-          </p>
+          ></p>
           <p
             v-else-if="row.block.type === 'text'"
             class="custom-text editable-copy"
@@ -254,9 +253,10 @@
               v-if="isEditing(row.block)"
               data-inline-editor
               contenteditable="true"
+              @input="onLiveBlockInput(row.block, $event)"
               @blur="commitEdit(row.block, $event)"
               @keydown="onEditorKeydown(row.block, $event)"
-            >{{ prop(row.block, 'text', 'Click here') }}</span>
+            ></span>
             <span v-else>{{ prop(row.block, 'text', 'Click here') }}</span>
           </div>
           <hr
@@ -370,11 +370,13 @@
                     :preview-block-id="previewBlockId"
                     @editable-click="onEditableClick(colRow.block, $event)"
                     @commit-edit="commitEdit(colRow.block, $event)"
+                    @live-edit="onLiveBlockInput(colRow.block, $event)"
                     @editor-keydown="onEditorKeydown(colRow.block, $event)"
                     @setting-click="
                       (key, event) => onSettingClick(key, colRow.block, event)
                     "
                     @commit-setting="commitSettingEdit"
+                    @live-setting="onLiveSettingInput"
                     @setting-keydown="onSettingKeydown"
                   />
                 </div>
@@ -1187,6 +1189,10 @@ export default {
         if (!el || typeof el.focus !== 'function') {
           return;
         }
+        if (!el.getAttribute('data-seeded')) {
+          el.innerText = this.currentEditorSeedText();
+          el.setAttribute('data-seeded', '1');
+        }
         el.focus();
         const selection = window.getSelection?.();
         if (!selection || !document.createRange) {
@@ -1196,6 +1202,47 @@ export default {
         range.selectNodeContents(el);
         selection.removeAllRanges();
         selection.addRange(range);
+      });
+    },
+    currentEditorSeedText() {
+      if (this.editingSettingKey) {
+        const fallbacks = {
+          name: 'Title',
+          description: 'Description',
+          button_text: 'Buy now',
+          email: '',
+          phone: '',
+        };
+        return this.settingDisplay(
+          this.editingSettingKey,
+          fallbacks[this.editingSettingKey] || ''
+        );
+      }
+      const block = findBlock(this.layout, this.editingBlockId);
+      if (!block) {
+        return '';
+      }
+      if (block.type === 'heading') {
+        return this.prop(block, 'text', 'Heading');
+      }
+      if (block.type === 'text') {
+        return this.prop(block, 'text', 'Add your text here');
+      }
+      if (block.type === 'button') {
+        return this.prop(block, 'text', 'Click here');
+      }
+      return this.prop(block, 'text', '');
+    },
+    onLiveBlockInput(block, event) {
+      this.$emit('update-text', {
+        id: block.id,
+        text: event.target.innerText || '',
+      });
+    },
+    onLiveSettingInput(key, event) {
+      this.$emit('update-setting', {
+        key,
+        value: event.target.innerText || '',
       });
     },
     startEdit(block, event) {

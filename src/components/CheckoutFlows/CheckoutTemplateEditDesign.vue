@@ -4,35 +4,36 @@
       <div class="modal-dialog">
         <div class="modal-content">
           <div class="modal-header">
-            <div class="v2__heading">Design this Landing Page</div>
+            <div class="v2__heading">
+              Design this Landing Page
+              <span v-if="demoMode" class="demo-badge">Demo — not saved</span>
+            </div>
             <div class="header-actions">
               <div v-if="isVisualEditorEnabled" class="history-actions">
-                <ApolloTooltip text="Undo (Ctrl+Z)" position="bottom-middle">
-                  <ApolloButton
-                    variant="secondary"
-                    size="sm"
-                    :disabled="!canUndoDesign"
-                    aria-label="Undo"
-                    @click.stop="undoDesign"
-                  >
-                    <ApolloIcon icon="arrow-rotate-anticlockwise-1" :size="14" />
-                  </ApolloButton>
-                </ApolloTooltip>
-                <ApolloTooltip text="Redo (Ctrl+Shift+Z)" position="bottom-middle">
-                  <ApolloButton
-                    variant="secondary"
-                    size="sm"
-                    :disabled="!canRedoDesign"
-                    aria-label="Redo"
-                    @click.stop="redoDesign"
-                  >
-                    <ApolloIcon
-                      class="history-redo-icon"
-                      icon="arrow-rotate-anticlockwise-1"
-                      :size="14"
-                    />
-                  </ApolloButton>
-                </ApolloTooltip>
+                <button
+                  type="button"
+                  class="history-button"
+                  :disabled="!canUndoDesign"
+                  title="Undo (Ctrl+Z)"
+                  aria-label="Undo"
+                  @click="undoDesign"
+                >
+                  <ApolloIcon icon="arrow-rotate-anticlockwise-1" :size="14" />
+                </button>
+                <button
+                  type="button"
+                  class="history-button"
+                  :disabled="!canRedoDesign"
+                  title="Redo (Ctrl+Shift+Z)"
+                  aria-label="Redo"
+                  @click="redoDesign"
+                >
+                  <ApolloIcon
+                    class="history-redo-icon"
+                    icon="arrow-rotate-anticlockwise-1"
+                    :size="14"
+                  />
+                </button>
               </div>
               <a
                 href="#advanced"
@@ -100,6 +101,7 @@
                   </div>
                   <LandingPageDesignCanvas
                     v-if="isVisualEditorEnabled"
+                    :key="canvasEpoch"
                     ref="designCanvas"
                     :layout="pageLayout"
                     :checkoutflow="checkoutflow"
@@ -168,6 +170,7 @@
 </template>
 <script>
 import _ from 'lodash';
+import { markRaw } from 'vue';
 import EventBus from '@/event-bus';
 import * as api from '@/api';
 import Fonts from '@/values/fonts';
@@ -202,7 +205,20 @@ import {
 } from '@/utils/landingPageEditorProtocol';
 
 export default {
-  props: ['checkoutflow', 'template'],
+  props: {
+    checkoutflow: {
+      type: Object,
+      required: true,
+    },
+    template: {
+      type: Object,
+      default: null,
+    },
+    demoMode: {
+      type: Boolean,
+      default: false,
+    },
+  },
   components: {
     LandingPageChromeFields,
     LandingPageDesignPalette,
@@ -258,8 +274,11 @@ export default {
         email: '',
         phone: '',
       },
-      designHistory: createDesignHistory(),
+      designHistory: markRaw(createDesignHistory()),
       historyTick: 0,
+      canvasEpoch: 0,
+      undoAvailable: false,
+      redoAvailable: false,
     };
   },
   created() {
@@ -373,6 +392,7 @@ export default {
     },
     isVisualEditorEnabled() {
       return (
+        this.$props.demoMode ||
         this.$store.getters.featureFlags.landingPageVisualEditor === true
       );
     },
@@ -386,10 +406,10 @@ export default {
       return this.previewBlockFont ? this.selectedBlockId : null;
     },
     canUndoDesign() {
-      return this.historyTick >= 0 && this.designHistory.canUndo;
+      return this.undoAvailable;
     },
     canRedoDesign() {
-      return this.historyTick >= 0 && this.designHistory.canRedo;
+      return this.redoAvailable;
     },
   },
   methods: {
@@ -403,6 +423,8 @@ export default {
     },
     bumpHistory() {
       this.historyTick += 1;
+      this.undoAvailable = this.designHistory.canUndo;
+      this.redoAvailable = this.designHistory.canRedo;
     },
     applyDocumentChange(mutator, coalesceKey) {
       if (this.isVisualEditorEnabled) {
@@ -422,6 +444,7 @@ export default {
         findBlock(snapshot.pageLayout, snapshot.selectedBlockId)
           ? snapshot.selectedBlockId
           : null;
+      this.canvasEpoch += 1;
     },
     undoDesign() {
       if (!this.isVisualEditorEnabled) {
@@ -605,12 +628,21 @@ export default {
       });
     },
     onCanvasTextUpdate({ id, text }) {
+      const block = findBlock(this.pageLayout, id);
+      const current = (block && block.props && block.props.text) || '';
+      if (current === text) {
+        this.selectedBlockId = id;
+        return;
+      }
       this.applyDocumentChange(() => {
         this.selectedBlockId = id;
         this.pageLayout = updateBlockProps(this.pageLayout, id, { text });
-      });
+      }, coalesceKeyForBlockProps(id, { text }));
     },
     onCanvasSettingUpdate({ key, value }) {
+      if (this.pageCopy[key] === value) {
+        return;
+      }
       const coalesceKey = coalesceKeyForPageCopy(key);
       this.applyDocumentChange(() => {
         this.pageCopy = {
@@ -678,12 +710,21 @@ export default {
       const isUndoKey = key === 'z' || code === 'KeyZ';
       const isRedoKey = key === 'y' || code === 'KeyY';
       if (this.isVisualEditorEnabled && isMod && (isUndoKey || isRedoKey)) {
-        event.preventDefault();
-        event.stopPropagation();
-        if (isRedoKey || (isUndoKey && event.shiftKey)) {
+        const isRedo = isRedoKey || (isUndoKey && event.shiftKey);
+        if (isRedo) {
+          if (!this.designHistory.canRedo) {
+            return;
+          }
+          event.preventDefault();
+          event.stopPropagation();
           this.redoDesign();
           return;
         }
+        if (!this.designHistory.canUndo) {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
         this.undoDesign();
         return;
       }
@@ -781,6 +822,14 @@ export default {
       });
     },
     onBlockImageUpload(payload) {
+      if (this.$props.demoMode) {
+        const objectUrl =
+          typeof URL !== 'undefined' && URL.createObjectURL
+            ? URL.createObjectURL(payload.file)
+            : '';
+        this.onBlockPropsUpdate({ src: objectUrl });
+        return;
+      }
       const formData = new FormData();
       formData.append('image_file', payload.file, payload.file.name);
       formData.append('key', PAGE_LAYOUT_TEMPLATE_KEY);
@@ -834,6 +883,13 @@ export default {
         });
     },
     saveDetails() {
+      if (this.$props.demoMode) {
+        this.$message({
+          type: 'info',
+          message: 'Demo only — changes are not saved',
+        });
+        return;
+      }
       this.syncLayoutIntoFormFields();
       const payload = {
         settings: {
@@ -875,6 +931,20 @@ export default {
       this.fieldEdited();
     },
     changeLogo(payload) {
+      if (this.$props.demoMode) {
+        const key = payload.data.key;
+        const objectUrl =
+          typeof URL !== 'undefined' && URL.createObjectURL
+            ? URL.createObjectURL(payload.file)
+            : '';
+        this.applyDocumentChange(() => {
+          this.formFields = {
+            ...this.formFields,
+            [key]: objectUrl,
+          };
+        });
+        return;
+      }
       const key = payload.data.key;
 
       const formData = new FormData();
@@ -957,11 +1027,46 @@ export default {
   align-items: center;
 }
 
+.demo-badge {
+  display: inline-block;
+  margin-left: 0.75rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 4px;
+  background: #fff3cd;
+  color: #664d03;
+  font-size: 0.75rem;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
 .history-actions {
   display: flex;
   align-items: center;
   gap: 0.25rem;
   margin-right: 0.75rem;
+}
+
+.history-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid #d9e7f0;
+  border-radius: 4px;
+  background: #fff;
+  color: #1d364b;
+  cursor: pointer;
+}
+
+.history-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.history-button:not(:disabled):hover {
+  background: #f3f6f9;
 }
 
 .history-redo-icon {

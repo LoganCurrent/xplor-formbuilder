@@ -12,6 +12,7 @@ describe('anonymousAuthPaths', () => {
     '/signup',
     '/signup/pike13',
     '/select-account',
+    '/demo/landing-page',
   ])('treats %s as an anonymous auth path', (path) => {
     expect(isAnonymousAuthPath(path)).toBe(true);
   });

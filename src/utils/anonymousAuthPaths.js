@@ -13,6 +13,7 @@ const ANONYMOUS_AUTH_PATHS = new Set([
   // Authenticated users with no current_account land here; hide product chrome
   // so NavbarSettings does not read current_account and crash (T45).
   ACCOUNT_PICKER_PATH,
+  '/demo/landing-page',
 ]);
 
 const ANONYMOUS_AUTH_PATH_PREFIXES = [

@@ -5,11 +5,10 @@
     class="name editable-copy"
     :style="textStyle({ fontSize: 18, fontWeight: 600 })"
     contenteditable="true"
+    @input="$emit('live-setting', 'name', $event)"
     @blur="$emit('commit-setting', 'name', $event)"
     @keydown="$emit('setting-keydown', 'name', $event)"
-  >
-    {{ settingDisplay('name', 'Title') }}
-  </div>
+  ></div>
   <div
     v-else-if="block.type === 'system.title'"
     class="name editable-copy"
@@ -26,11 +25,10 @@
     class="description editable-copy"
     :style="textStyle({ fontSize: 16 })"
     contenteditable="true"
+    @input="$emit('live-setting', 'description', $event)"
     @blur="$emit('commit-setting', 'description', $event)"
     @keydown="$emit('setting-keydown', 'description', $event)"
-  >
-    {{ settingDisplay('description', 'Description') }}
-  </div>
+  ></div>
   <div
     v-else-if="block.type === 'system.description'"
     class="description editable-copy"
@@ -67,9 +65,10 @@
         v-if="isEditingSetting('button_text')"
         data-inline-editor
         contenteditable="true"
+        @input="$emit('live-setting', 'button_text', $event)"
         @blur="$emit('commit-setting', 'button_text', $event)"
         @keydown="$emit('setting-keydown', 'button_text', $event)"
-      >{{ settingDisplay('button_text', 'Buy now') }}</span>
+      ></span>
       <span v-else>{{ settingDisplay('button_text', 'Buy now') }}</span>
     </div>
     <div class="help-footer">
@@ -79,9 +78,10 @@
         data-inline-editor
         class="contact-value editable-copy"
         contenteditable="true"
+        @input="$emit('live-setting', 'email', $event)"
         @blur="$emit('commit-setting', 'email', $event)"
         @keydown="$emit('setting-keydown', 'email', $event)"
-      >{{ settingDisplay('email', '') }}</span>
+      ></span>
       <span
         v-else
         class="contact-value editable-copy"
@@ -94,9 +94,10 @@
         data-inline-editor
         class="contact-value editable-copy"
         contenteditable="true"
+        @input="$emit('live-setting', 'phone', $event)"
         @blur="$emit('commit-setting', 'phone', $event)"
         @keydown="$emit('setting-keydown', 'phone', $event)"
-      >{{ settingDisplay('phone', '') }}</span>
+      ></span>
       <span
         v-else
         class="contact-value editable-copy"
@@ -111,11 +112,10 @@
     class="custom-heading editable-copy"
     :style="textStyle({ fontSize: 24, fontWeight: 600 })"
     contenteditable="true"
+    @input="$emit('live-edit', $event)"
     @blur="$emit('commit-edit', $event)"
     @keydown="$emit('editor-keydown', $event)"
-  >
-    {{ prop('text', 'Heading') }}
-  </h2>
+  ></h2>
   <h2
     v-else-if="block.type === 'heading'"
     class="custom-heading editable-copy"
@@ -130,11 +130,10 @@
     class="custom-text editable-copy"
     :style="textStyle({ fontSize: 16 })"
     contenteditable="true"
+    @input="$emit('live-edit', $event)"
     @blur="$emit('commit-edit', $event)"
     @keydown="$emit('editor-keydown', $event)"
-  >
-    {{ prop('text', 'Add your text here') }}
-  </p>
+  ></p>
   <p
     v-else-if="block.type === 'text'"
     class="custom-text editable-copy"
@@ -168,9 +167,10 @@
       v-if="editing"
       data-inline-editor
       contenteditable="true"
+      @input="$emit('live-edit', $event)"
       @blur="$emit('commit-edit', $event)"
       @keydown="$emit('editor-keydown', $event)"
-    >{{ prop('text', 'Click here') }}</span>
+    ></span>
     <span v-else>{{ prop('text', 'Click here') }}</span>
   </div>
   <hr

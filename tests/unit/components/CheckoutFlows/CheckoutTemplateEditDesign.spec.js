@@ -663,5 +663,79 @@ describe('CheckoutTemplateEditDesign.vue', () => {
       });
       expect(wrapper.vm.pageLayout.blocks[1].type).toBe('heading');
     });
+
+    it('undoes typed heading text with Ctrl+Z', () => {
+      const wrapper = mountVisualEditor();
+      wrapper.vm.insertAt('sys-title', 'heading');
+      const id = wrapper.vm.pageLayout.blocks[1].id;
+      wrapper.vm.onCanvasTextUpdate({ id, text: 'Hello camp' });
+      expect(wrapper.vm.pageLayout.blocks[1].props.text).toBe('Hello camp');
+      const preventDefault = jest.fn();
+      wrapper.vm.onEditorShortcut({
+        key: 'z',
+        code: 'KeyZ',
+        ctrlKey: true,
+        preventDefault,
+        stopPropagation: jest.fn(),
+        target: { isContentEditable: true, tagName: 'H2' },
+      });
+      expect(preventDefault).toHaveBeenCalled();
+      expect(wrapper.vm.pageLayout.blocks[1].props.text).toBe('Heading');
+    });
+  });
+
+  describe('demoMode', () => {
+    function mountDemoEditor() {
+      return shallowMount(CheckoutTemplateEditDesign, {
+        ...createDefaultMocks({
+          featureFlags: {
+            landingPageVisualEditor: false,
+          },
+          getters: {
+            currentAccountSubdomain: 'testaccount',
+          },
+        }),
+        props: {
+          checkoutflow: mockCheckoutflow,
+          template: mockTemplate,
+          demoMode: true,
+        },
+      });
+    }
+
+    it('enables the visual editor without the feature flag', () => {
+      const wrapper = mountDemoEditor();
+      expect(wrapper.props('demoMode')).toBe(true);
+      expect(wrapper.vm.isVisualEditorEnabled).toBe(true);
+      expect(
+        wrapper.findComponent({ name: 'LandingPageDesignCanvas' }).exists()
+      ).toBe(true);
+    });
+
+    it('does not save checkout flow changes', () => {
+      const wrapper = mountDemoEditor();
+      api.updateCheckoutFlow.mockClear();
+      expect(wrapper.vm.$props.demoMode).toBe(true);
+      wrapper.vm.saveDetails();
+      expect(api.updateCheckoutFlow).not.toHaveBeenCalled();
+    });
+
+    it('does not upload block images', () => {
+      const wrapper = mountDemoEditor();
+      api.uploadImageCheckoutFlow.mockClear();
+      wrapper.vm.selectedBlockId = wrapper.vm.pageLayout.blocks[0].id;
+      wrapper.vm.onBlockImageUpload({ file: new File(['x'], 'photo.png') });
+      expect(api.uploadImageCheckoutFlow).not.toHaveBeenCalled();
+    });
+
+    it('undoes an inserted heading in demo mode', () => {
+      const wrapper = mountDemoEditor();
+      wrapper.vm.insertAt('sys-title', 'heading');
+      expect(wrapper.vm.canUndoDesign).toBe(true);
+      expect(wrapper.vm.pageLayout.blocks[1].type).toBe('heading');
+      wrapper.vm.undoDesign();
+      expect(wrapper.vm.pageLayout.blocks[1].type).not.toBe('heading');
+      expect(wrapper.vm.canRedoDesign).toBe(true);
+    });
   });
 });
