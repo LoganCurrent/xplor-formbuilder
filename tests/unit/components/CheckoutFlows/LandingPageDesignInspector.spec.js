@@ -1,10 +1,10 @@
 import { shallowMount } from '@vue/test-utils';
 import LandingPageDesignInspector from '@/components/CheckoutFlows/LandingPageDesignInspector.vue';
 import { createDefaultMocks } from 'tests/test-helpers';
-import { createCustomBlock, CUSTOM_HEADING } from '@/utils/landingPageLayout';
+import { createCustomBlock, CUSTOM_BUTTON, CUSTOM_HEADING } from '@/utils/landingPageLayout';
 
 describe('LandingPageDesignInspector.vue', () => {
-  it('shows heading typography controls for a selected heading', () => {
+  it('shows heading typography controls for a selected heading', async () => {
     const heading = createCustomBlock(CUSTOM_HEADING);
     heading.props.text = 'Hello';
     const wrapper = shallowMount(LandingPageDesignInspector, {
@@ -21,6 +21,84 @@ describe('LandingPageDesignInspector.vue', () => {
       'right',
     ]);
     expect(wrapper.vm.propValue('text', '')).toBe('Hello');
+    expect(wrapper.find('[aria-label="Bold"]').exists()).toBe(true);
+    expect(wrapper.find('[aria-label="Italic"]').exists()).toBe(true);
+    expect(wrapper.find('[aria-label="Underline"]').exists()).toBe(true);
+    expect(wrapper.find('[aria-label="Strikethrough"]').exists()).toBe(true);
+    expect(wrapper.text()).toContain('Decoration');
+    expect(wrapper.text()).toContain('Click this text on the page to edit');
+    await wrapper.find('[aria-label="Bold"]').trigger('click');
+    expect(wrapper.emitted('format-inline')[0][0]).toBe('bold');
+    await wrapper.find('[aria-label="Underline"]').trigger('click');
+    expect(wrapper.emitted('format-inline')[1][0]).toBe('underline');
+    await wrapper.find('[aria-label="Strikethrough"]').trigger('click');
+    expect(wrapper.emitted('format-inline')[2][0]).toBe('strikeThrough');
+  });
+
+  it('highlights format buttons when the selection is decorated', () => {
+    const heading = createCustomBlock(CUSTOM_HEADING);
+    const wrapper = shallowMount(LandingPageDesignInspector, {
+      props: {
+        selectedBlock: heading,
+        activeFormats: {
+          bold: true,
+          italic: true,
+          underline: true,
+          strikeThrough: true,
+        },
+      },
+      ...createDefaultMocks(),
+    });
+
+    const bold = wrapper.find('[aria-label="Bold"]');
+    const italic = wrapper.find('[aria-label="Italic"]');
+    const underline = wrapper.find('[aria-label="Underline"]');
+    const strike = wrapper.find('[aria-label="Strikethrough"]');
+    expect(bold.classes()).toContain('active');
+    expect(italic.classes()).toContain('active');
+    expect(underline.classes()).toContain('active');
+    expect(strike.classes()).toContain('active');
+    expect(bold.attributes('aria-pressed')).toBe('true');
+    expect(strike.attributes('aria-pressed')).toBe('true');
+  });
+
+  it('shows bold and italic controls for Title', () => {
+    const wrapper = shallowMount(LandingPageDesignInspector, {
+      props: {
+        selectedBlock: {
+          id: 'sys-title',
+          type: 'system.title',
+          locked: true,
+        },
+      },
+      ...createDefaultMocks(),
+    });
+
+    expect(wrapper.vm.showsFormatBar).toBe(true);
+    expect(wrapper.find('[aria-label="Bold"]').exists()).toBe(true);
+  });
+
+  it('shows decoration controls for buttons and Buy now', () => {
+    const button = createCustomBlock(CUSTOM_BUTTON);
+    const buttonWrapper = shallowMount(LandingPageDesignInspector, {
+      props: { selectedBlock: button },
+      ...createDefaultMocks(),
+    });
+    expect(buttonWrapper.vm.showsFormatBar).toBe(true);
+    expect(buttonWrapper.find('[aria-label="Bold"]').exists()).toBe(true);
+
+    const checkoutWrapper = shallowMount(LandingPageDesignInspector, {
+      props: {
+        selectedBlock: {
+          id: 'sys-checkout',
+          type: 'system.checkoutPackage',
+          locked: true,
+        },
+      },
+      ...createDefaultMocks(),
+    });
+    expect(checkoutWrapper.vm.showsFormatBar).toBe(true);
+    expect(checkoutWrapper.find('[aria-label="Italic"]').exists()).toBe(true);
   });
 
   it('emits update-props when patch is called', () => {

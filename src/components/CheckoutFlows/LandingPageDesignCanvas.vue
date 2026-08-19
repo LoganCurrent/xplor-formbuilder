@@ -90,17 +90,14 @@
             contenteditable="true"
             @blur="commitSettingEdit('name', $event)"
             @keydown="onSettingKeydown('name', $event)"
-          >
-            {{ settingDisplay('name', 'Title') }}
-          </div>
+          ></div>
           <div
             v-else-if="row.block.type === 'system.title'"
             class="name editable-copy"
             :style="textStyle(row.block, { fontSize: 18, fontWeight: 600 })"
             @click.stop="onSettingClick('name', row.block, $event)"
-          >
-            {{ settingDisplay('name', 'Title') }}
-          </div>
+            v-html="settingHtml('name', 'Title')"
+          ></div>
           <div
             v-else-if="
               row.block.type === 'system.description' &&
@@ -112,17 +109,14 @@
             contenteditable="true"
             @blur="commitSettingEdit('description', $event)"
             @keydown="onSettingKeydown('description', $event)"
-          >
-            {{ settingDisplay('description', 'Description') }}
-          </div>
+          ></div>
           <div
             v-else-if="row.block.type === 'system.description'"
             class="description editable-copy"
             :style="textStyle(row.block, { fontSize: 16 })"
             @click.stop="onSettingClick('description', row.block, $event)"
-          >
-            {{ settingDisplay('description', 'Description') }}
-          </div>
+            v-html="settingHtml('description', 'Description')"
+          ></div>
           <div
             v-else-if="row.block.type === 'system.price'"
             class="pricing locked-copy"
@@ -153,10 +147,11 @@
                 contenteditable="true"
                 @blur="commitSettingEdit('button_text', $event)"
                 @keydown="onSettingKeydown('button_text', $event)"
-              >{{ settingDisplay('button_text', 'Buy now') }}</span>
-              <span v-else>{{
-                settingDisplay('button_text', 'Buy now')
-              }}</span>
+              ></span>
+              <span
+                v-else
+                v-html="settingHtml('button_text', 'Buy now')"
+              ></span>
             </div>
             <div class="help-footer">
               Need help? Email us at
@@ -199,17 +194,14 @@
             contenteditable="true"
             @blur="commitEdit(row.block, $event)"
             @keydown="onEditorKeydown(row.block, $event)"
-          >
-            {{ prop(row.block, 'text', 'Heading') }}
-          </h2>
+          ></h2>
           <h2
             v-else-if="row.block.type === 'heading'"
             class="custom-heading editable-copy"
             :style="textStyle(row.block, { fontSize: 24, fontWeight: 600 })"
             @click.stop="onEditableClick(row.block, $event)"
-          >
-            {{ prop(row.block, 'text', 'Heading') }}
-          </h2>
+            v-html="inlineHtml(row.block, 'Heading')"
+          ></h2>
           <p
             v-else-if="row.block.type === 'text' && isEditing(row.block)"
             data-inline-editor
@@ -218,17 +210,14 @@
             contenteditable="true"
             @blur="commitEdit(row.block, $event)"
             @keydown="onEditorKeydown(row.block, $event)"
-          >
-            {{ prop(row.block, 'text', 'Add your text here') }}
-          </p>
+          ></p>
           <p
             v-else-if="row.block.type === 'text'"
             class="custom-text editable-copy"
             :style="textStyle(row.block, { fontSize: 16 })"
             @click.stop="onEditableClick(row.block, $event)"
-          >
-            {{ prop(row.block, 'text', 'Add your text here') }}
-          </p>
+            v-html="inlineHtml(row.block, 'Add your text here')"
+          ></p>
           <img
             v-else-if="row.block.type === 'image' && prop(row.block, 'src', '')"
             class="custom-image"
@@ -256,8 +245,8 @@
               contenteditable="true"
               @blur="commitEdit(row.block, $event)"
               @keydown="onEditorKeydown(row.block, $event)"
-            >{{ prop(row.block, 'text', 'Click here') }}</span>
-            <span v-else>{{ prop(row.block, 'text', 'Click here') }}</span>
+            ></span>
+            <span v-else v-html="inlineHtml(row.block, 'Click here')"></span>
           </div>
           <hr
             v-else-if="row.block.type === 'divider'"
@@ -446,7 +435,11 @@ import {
   canDropInColumn,
   findBlock,
   isCustomBlockType,
+  isEmptyEditableText,
+  nearestDropSlot,
   paddingStyleFromBlock,
+  plainTextFromHtml,
+  sanitizeInlineHtml,
   spacingStyleFromBlock,
 } from '@/utils/landingPageLayout';
 import {
@@ -528,6 +521,13 @@ export default {
       droppedOnCanvas: false,
       justDragged: false,
       hideDragTimer: null,
+      lastDropPoint: null,
+      activeFormats: {
+        bold: false,
+        italic: false,
+        underline: false,
+        strikeThrough: false,
+      },
     };
   },
   computed: {
@@ -557,11 +557,18 @@ export default {
     dragPreviewLabel() {
       const typeLabel = BLOCK_TYPE_LABELS[this.ghostType] || 'Component';
       const block = this.draggingBlock;
-      const text = block && block.props && block.props.text;
-      if (typeof text !== 'string' || !text.trim()) {
+      let raw = block && block.props && block.props.text;
+      if (block?.type === 'system.title') {
+        raw = this.settings.name;
+      } else if (block?.type === 'system.description') {
+        raw = this.settings.description;
+      }
+      const trimmed = plainTextFromHtml(raw)
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!trimmed) {
         return typeLabel;
       }
-      const trimmed = text.trim();
       return trimmed.length > 28 ? `${trimmed.slice(0, 27)}…` : trimmed;
     },
     canvasRows() {
@@ -628,11 +635,27 @@ export default {
   },
   watch: {
     isDropArmed(value) {
-      if (!value) {
-        this.activeAfterId = undefined;
-        this.activeColumnDrop = null;
+      if (value) {
+        window.addEventListener('dragover', this.onGlobalDragOver, true);
+        return;
       }
+      window.removeEventListener('dragover', this.onGlobalDragOver, true);
+      this.activeAfterId = undefined;
+      this.activeColumnDrop = null;
     },
+    selectedBlockId: 'syncActiveFormats',
+    editingBlockId: 'syncActiveFormats',
+    pageCopy: 'syncActiveFormats',
+  },
+  mounted() {
+    document.addEventListener('selectionchange', this.syncActiveFormats);
+    window.addEventListener('keydown', this.onDeleteShortcut);
+    this.syncActiveFormats();
+  },
+  beforeUnmount() {
+    document.removeEventListener('selectionchange', this.syncActiveFormats);
+    window.removeEventListener('keydown', this.onDeleteShortcut);
+    window.removeEventListener('dragover', this.onGlobalDragOver, true);
   },
   methods: {
     isGapOpen(gapId) {
@@ -723,9 +746,23 @@ export default {
       const value = this.settings[key];
       return value == null || value === '' ? fallback : value;
     },
+    settingHtml(key, fallback) {
+      const value = this.settings[key];
+      if (value == null || value === '') {
+        return fallback;
+      }
+      return sanitizeInlineHtml(value);
+    },
     prop(block, key, fallback) {
       const value = block.props && block.props[key];
       return value == null || value === '' ? fallback : value;
+    },
+    inlineHtml(block, fallback) {
+      const value = block.props && block.props.text;
+      if (value == null || value === '') {
+        return fallback;
+      }
+      return sanitizeInlineHtml(value);
     },
     blockAlign(block) {
       const align = this.prop(block, 'align', 'center');
@@ -802,6 +839,53 @@ export default {
     onRemoveBlock(id) {
       this.$emit('remove-block', id);
     },
+    isTypingTarget(event) {
+      const path =
+        typeof event?.composedPath === 'function'
+          ? event.composedPath()
+          : [event?.target];
+      for (const node of path) {
+        if (!node || node.nodeType !== 1) {
+          continue;
+        }
+        const tag = node.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+          return true;
+        }
+        if (node.isContentEditable || node.getAttribute?.('contenteditable') === 'true') {
+          return true;
+        }
+        if (node.hasAttribute?.('data-inline-editor')) {
+          return true;
+        }
+      }
+      const el = event?.target;
+      if (!el || typeof el.closest !== 'function') {
+        return false;
+      }
+      return Boolean(
+        el.closest(
+          'input, textarea, select, [contenteditable="true"], [data-inline-editor], xpl-input, .xpl-input'
+        )
+      );
+    },
+    onDeleteShortcut(event) {
+      if (event.key !== 'Backspace' && event.key !== 'Delete') {
+        return;
+      }
+      if (event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+      if (this.editingBlockId || this.isTypingTarget(event)) {
+        return;
+      }
+      const block = findBlock(this.layout, this.selectedBlockId);
+      if (!this.canRemoveBlock(block)) {
+        return;
+      }
+      event.preventDefault();
+      this.onRemoveBlock(block.id);
+    },
     canDragBlock(block) {
       if (this.isEditing(block)) {
         return false;
@@ -814,6 +898,152 @@ export default {
         return false;
       }
       return true;
+    },
+    onGlobalDragOver(event) {
+      if (!this.isDropArmed || typeof event?.clientY !== 'number') {
+        return;
+      }
+      this.lastDropPoint = { x: event.clientX, y: event.clientY };
+      this.updateDropTargetFromPoint(event);
+    },
+    measuredShells(selector, idAttr) {
+      const nodes = [...(this.$el?.querySelectorAll?.(selector) || [])];
+      const measured = [];
+      nodes.forEach((el) => {
+        const id = el.getAttribute(idAttr);
+        if (!id || id === this.draggingBlockId) {
+          return;
+        }
+        const rect = el.getBoundingClientRect();
+        if (!rect || rect.height <= 0) {
+          return;
+        }
+        measured.push({
+          id,
+          top: rect.top,
+          bottom: rect.bottom,
+          left: rect.left,
+          right: rect.right,
+        });
+      });
+      return measured;
+    },
+    slotsFromShells(shells, extras) {
+      if (!shells.length) {
+        return [];
+      }
+      const midX = (shells[0].left + shells[0].right) / 2;
+      const slots = [
+        { afterId: null, x: midX, y: shells[0].top, ...extras },
+      ];
+      shells.forEach((shell, index) => {
+        const next = shells[index + 1];
+        const y = next ? (shell.bottom + next.top) / 2 : shell.bottom;
+        slots.push({ afterId: shell.id, x: midX, y, ...extras });
+      });
+      return slots;
+    },
+    topLevelDropSlots() {
+      return this.slotsFromShells(
+        this.measuredShells('[data-block-id]', 'data-block-id'),
+        {}
+      );
+    },
+    columnSlotsForCell(cell) {
+      if (!cell) {
+        return [];
+      }
+      const parentId = cell.getAttribute('data-parent-id');
+      const columnIndex = Number(cell.getAttribute('data-column-index'));
+      const extras = { parentId, columnIndex };
+      const inner = this.measuredShells(
+        `[data-parent-id="${parentId}"][data-column-index="${columnIndex}"] [data-col-block-id]`,
+        'data-col-block-id'
+      );
+      if (inner.length) {
+        return this.slotsFromShells(inner, extras);
+      }
+      const rect = cell.getBoundingClientRect();
+      return [
+        {
+          afterId: null,
+          x: (rect.left + rect.right) / 2,
+          y: rect.top + Math.min(12, rect.height / 2),
+          ...extras,
+        },
+      ];
+    },
+    columnCellAtPoint(clientX, clientY) {
+      const cells = [...(this.$el?.querySelectorAll?.('[data-column-drop]') || [])];
+      return (
+        cells.find((cell) => {
+          const rect = cell.getBoundingClientRect();
+          return (
+            clientX >= rect.left &&
+            clientX <= rect.right &&
+            clientY >= rect.top &&
+            clientY <= rect.bottom
+          );
+        }) || null
+      );
+    },
+    resolveDropTarget(clientX, clientY) {
+      const card = this.$el?.querySelector?.('.canvas-card');
+      const cardRect = card?.getBoundingClientRect?.();
+      if (cardRect?.height) {
+        if (clientY < cardRect.top) {
+          return { afterId: null };
+        }
+        if (clientY > cardRect.bottom) {
+          return { afterId: this.trailingGapId };
+        }
+      }
+      const slots = this.topLevelDropSlots();
+      const cell =
+        canDropInColumn(this.ghostType) &&
+        this.columnCellAtPoint(clientX, clientY);
+      if (cell) {
+        slots.push(...this.columnSlotsForCell(cell));
+      }
+      return (
+        nearestDropSlot(slots, clientX, clientY) || {
+          afterId: this.afterIdAtPoint(clientY),
+        }
+      );
+    },
+    applyDropTarget(target) {
+      if (target?.parentId != null) {
+        this.activeAfterId = undefined;
+        this.activeColumnDrop = {
+          parentId: target.parentId,
+          columnIndex: target.columnIndex,
+          afterId: target.afterId,
+        };
+        return;
+      }
+      this.activeColumnDrop = null;
+      this.activeAfterId = target ? target.afterId : null;
+    },
+    emitResolvedDrop(event, target) {
+      this.activeAfterId = undefined;
+      this.activeColumnDrop = null;
+      const payload = {
+        afterId: target?.afterId ?? null,
+      };
+      if (target?.parentId != null) {
+        payload.parentId = target.parentId;
+        payload.columnIndex = target.columnIndex;
+      }
+      if (this.draggingBlockId) {
+        payload.id = this.draggingBlockId;
+        this.draggingBlockId = null;
+        this.hideDragSource = false;
+        this.$emit('move', payload);
+        return;
+      }
+      payload.type =
+        this.draggingType || event.dataTransfer?.getData('text/plain');
+      this.$emit('drop', payload);
     },
     afterIdAtPoint(clientY) {
       const shells = this.$el?.querySelectorAll?.('[data-block-id]') || [];
@@ -837,33 +1067,24 @@ export default {
       if (!this.isDropArmed || typeof event?.clientY !== 'number') {
         return;
       }
-      const card = this.$el?.querySelector?.('.canvas-card');
-      const cardRect = card?.getBoundingClientRect?.();
-      if (cardRect?.height) {
-        if (event.clientY < cardRect.top) {
-          this.activeColumnDrop = null;
-          this.activeAfterId = null;
-          return;
-        }
-        if (event.clientY > cardRect.bottom) {
-          this.activeColumnDrop = null;
-          this.activeAfterId = this.trailingGapId;
-          return;
-        }
-      }
-      const column = this.columnDropFromPoint(event);
-      if (column && canDropInColumn(this.ghostType)) {
-        this.onColumnPointer(event, column.parentId, column.columnIndex);
-        return;
-      }
-      this.activeColumnDrop = null;
-      this.activeAfterId = this.afterIdAtPoint(event.clientY);
+      this.lastDropPoint = { x: event.clientX, y: event.clientY };
+      this.applyDropTarget(
+        this.resolveDropTarget(event.clientX, event.clientY)
+      );
     },
     onCanvasPointer(event) {
       this.updateDropTargetFromPoint(event);
     },
     onCanvasDropEvent(event) {
       this.droppedOnCanvas = true;
+      if (typeof event?.clientY === 'number') {
+        this.lastDropPoint = { x: event.clientX, y: event.clientY };
+        this.emitResolvedDrop(
+          event,
+          this.resolveDropTarget(event.clientX, event.clientY)
+        );
+        return;
+      }
       const column = this.columnDropFromPoint(event) || this.activeColumnDrop;
       if (column && canDropInColumn(this.ghostType)) {
         const afterId =
@@ -876,25 +1097,8 @@ export default {
                 column.columnIndex,
                 event.clientY
               );
-        this.activeColumnDrop = null;
-        this.activeAfterId = undefined;
-        if (this.draggingBlockId) {
-          const id = this.draggingBlockId;
-          this.draggingBlockId = null;
-          this.hideDragSource = false;
-          this.$emit('move', {
-            id,
-            afterId,
-            parentId: column.parentId,
-            columnIndex: column.columnIndex,
-          });
-          return;
-        }
-        const type =
-          this.draggingType || event.dataTransfer?.getData('text/plain');
-        this.$emit('drop', {
+        this.emitResolvedDrop(event, {
           afterId,
-          type,
           parentId: column.parentId,
           columnIndex: column.columnIndex,
         });
@@ -904,18 +1108,7 @@ export default {
         this.activeAfterId !== undefined
           ? this.activeAfterId
           : this.afterIdAtPoint(event.clientY);
-      this.activeAfterId = undefined;
-      this.activeColumnDrop = null;
-      if (this.draggingBlockId) {
-        const id = this.draggingBlockId;
-        this.draggingBlockId = null;
-        this.hideDragSource = false;
-        this.$emit('move', { id, afterId });
-        return;
-      }
-      const type =
-        this.draggingType || event.dataTransfer?.getData('text/plain');
-      this.$emit('drop', { afterId, type });
+      this.emitResolvedDrop(event, { afterId });
     },
     onDrop(event, afterId) {
       this.droppedOnCanvas = true;
@@ -1039,10 +1232,19 @@ export default {
         this.ghostType ||
         event.dataTransfer?.getData('application/x-bb-block-type');
       if (!canDropInColumn(type)) {
-        this.activeColumnDrop = null;
-        this.activeAfterId = undefined;
-        this.draggingBlockId = null;
-        this.hideDragSource = false;
+        if (typeof event?.clientY === 'number') {
+          this.emitResolvedDrop(
+            event,
+            this.resolveDropTarget(event.clientX, event.clientY)
+          );
+          return;
+        }
+        this.emitResolvedDrop(event, {
+          afterId:
+            this.activeAfterId !== undefined
+              ? this.activeAfterId
+              : this.afterIdAtPoint(event.clientY),
+        });
         return;
       }
       const afterId =
@@ -1051,18 +1253,7 @@ export default {
         this.activeColumnDrop.columnIndex === columnIndex
           ? this.activeColumnDrop.afterId
           : this.afterIdInColumn(parentId, columnIndex, event.clientY);
-      this.activeColumnDrop = null;
-      this.activeAfterId = undefined;
-      if (this.draggingBlockId) {
-        const id = this.draggingBlockId;
-        this.draggingBlockId = null;
-        this.hideDragSource = false;
-        this.$emit('move', { id, afterId, parentId, columnIndex });
-        return;
-      }
-      const dropType =
-        this.draggingType || event.dataTransfer?.getData('text/plain');
-      this.$emit('drop', { afterId, type: dropType, parentId, columnIndex });
+      this.emitResolvedDrop(event, { afterId, parentId, columnIndex });
     },
     onColumnGapClick(parentId, columnIndex, afterId) {
       if (!this.armedType || this.draggingType || this.draggingBlockId) {
@@ -1118,10 +1309,24 @@ export default {
         clearTimeout(this.hideDragTimer);
         this.hideDragTimer = null;
       }
-      this.draggingBlockId = null;
-      this.hideDragSource = false;
-      this.activeAfterId = undefined;
-      this.activeColumnDrop = null;
+      const pendingId =
+        !this.droppedOnCanvas && this.draggingBlockId && this.lastDropPoint
+          ? this.draggingBlockId
+          : null;
+      const point = this.lastDropPoint;
+      if (pendingId && point) {
+        const target = this.resolveDropTarget(point.x, point.y);
+        this.droppedOnCanvas = true;
+        this.emitResolvedDrop({ dataTransfer: { getData: () => pendingId } }, {
+          ...target,
+        });
+      } else {
+        this.draggingBlockId = null;
+        this.hideDragSource = false;
+        this.activeAfterId = undefined;
+        this.activeColumnDrop = null;
+      }
+      this.lastDropPoint = null;
       window.setTimeout(() => {
         this.justDragged = false;
       }, 0);
@@ -1187,6 +1392,33 @@ export default {
         if (!el || typeof el.focus !== 'function') {
           return;
         }
+        const block = findBlock(this.layout, this.editingBlockId);
+        if (
+          block &&
+          (block.type === 'heading' ||
+            block.type === 'text' ||
+            block.type === 'button')
+        ) {
+          const fallback =
+            block.type === 'heading'
+              ? 'Heading'
+              : block.type === 'button'
+                ? 'Click here'
+                : 'Add your text here';
+          el.innerHTML = this.inlineHtml(block, fallback);
+        } else if (
+          this.editingSettingKey === 'name' ||
+          this.editingSettingKey === 'description' ||
+          this.editingSettingKey === 'button_text'
+        ) {
+          const fallback =
+            this.editingSettingKey === 'name'
+              ? 'Title'
+              : this.editingSettingKey === 'button_text'
+                ? 'Buy now'
+                : 'Description';
+          el.innerHTML = this.settingHtml(this.editingSettingKey, fallback);
+        }
         el.focus();
         const selection = window.getSelection?.();
         if (!selection || !document.createRange) {
@@ -1196,6 +1428,7 @@ export default {
         range.selectNodeContents(el);
         selection.removeAllRanges();
         selection.addRange(range);
+        this.syncActiveFormats();
       });
     },
     startEdit(block, event) {
@@ -1247,31 +1480,133 @@ export default {
       if (this.editingBlockId !== block.id) {
         return;
       }
-      let text = event.target.innerText || '';
-      if (block.type !== 'text') {
-        text = text.replace(/\s+/g, ' ').trim();
+      let text;
+      if (
+        block.type === 'heading' ||
+        block.type === 'text' ||
+        block.type === 'button'
+      ) {
+        text = sanitizeInlineHtml(event.target.innerHTML || '');
       } else {
-        text = text.replace(/\n$/, '');
+        text = (event.target.innerText || '').replace(/\s+/g, ' ').trim();
       }
       this.editingBlockId = null;
       this.editingSettingKey = null;
+      if (
+        (block.type === 'heading' || block.type === 'text') &&
+        isEmptyEditableText(text)
+      ) {
+        this.$emit('remove-block', block.id);
+        return;
+      }
       this.$emit('update-text', { id: block.id, text });
+    },
+    applyInlineFormat(command) {
+      if (
+        command !== 'bold' &&
+        command !== 'italic' &&
+        command !== 'underline' &&
+        command !== 'strikeThrough'
+      ) {
+        return;
+      }
+      if (!this.editingBlockId) {
+        return;
+      }
+      document.execCommand(command, false, null);
+      this.syncActiveFormats();
+    },
+    selectedFormatHtml() {
+      const block = findBlock(this.layout, this.selectedBlockId);
+      if (!block) {
+        return '';
+      }
+      if (block.type === 'heading' || block.type === 'text' || block.type === 'button') {
+        return String(block.props?.text || '');
+      }
+      if (block.type === 'system.title') {
+        return String(this.settings.name || '');
+      }
+      if (block.type === 'system.description') {
+        return String(this.settings.description || '');
+      }
+      if (block.type === 'system.checkoutPackage') {
+        return String(this.settings.button_text || '');
+      }
+      return '';
+    },
+    queryFormatCommand(command) {
+      try {
+        return Boolean(document.queryCommandState?.(command));
+      } catch {
+        return false;
+      }
+    },
+    selectionIsInInlineEditor() {
+      const selection = window.getSelection?.();
+      const node = selection?.anchorNode;
+      if (!node || !this.$el) {
+        return false;
+      }
+      const el =
+        node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+      return Boolean(el?.closest?.('[data-inline-editor]'));
+    },
+    syncActiveFormats() {
+      let next = {
+        bold: false,
+        italic: false,
+        underline: false,
+        strikeThrough: false,
+      };
+      if (this.editingBlockId && this.selectionIsInInlineEditor()) {
+        next = {
+          bold: this.queryFormatCommand('bold'),
+          italic: this.queryFormatCommand('italic'),
+          underline: this.queryFormatCommand('underline'),
+          strikeThrough: this.queryFormatCommand('strikeThrough'),
+        };
+      } else {
+        const html = this.selectedFormatHtml();
+        next = {
+          bold: /<(?:b|strong)\b/i.test(html),
+          italic: /<(?:i|em)\b/i.test(html),
+          underline: /<(?:u)\b/i.test(html),
+          strikeThrough: /<(?:s|strike|del)\b/i.test(html),
+        };
+      }
+      if (
+        next.bold === this.activeFormats.bold &&
+        next.italic === this.activeFormats.italic &&
+        next.underline === this.activeFormats.underline &&
+        next.strikeThrough === this.activeFormats.strikeThrough
+      ) {
+        return;
+      }
+      this.activeFormats = next;
+      this.$emit('format-state', next);
     },
     commitSettingEdit(key, event) {
       if (this.editingSettingKey !== key) {
         return;
       }
-      let text = event.target.innerText || '';
-      if (key !== 'description') {
-        text = text.replace(/\s+/g, ' ').trim();
+      let text;
+      if (key === 'name' || key === 'description' || key === 'button_text') {
+        text = sanitizeInlineHtml(event.target.innerHTML || '');
       } else {
-        text = text.replace(/\n$/, '');
+        text = event.target.innerText || '';
+        if (key !== 'description') {
+          text = text.replace(/\s+/g, ' ').trim();
+        } else {
+          text = text.replace(/\n$/, '');
+        }
       }
+      const plain = plainTextFromHtml(text).replace(/\s+/g, ' ').trim();
       if (
-        (key === 'email' && (text === '' || text === 'Add email')) ||
-        (key === 'phone' && (text === '' || text === 'Add phone')) ||
-        (key === 'name' && (text === '' || text === 'Title')) ||
-        (key === 'description' && (text === '' || text === 'Description'))
+        (key === 'email' && (plain === '' || plain === 'Add email')) ||
+        (key === 'phone' && (plain === '' || plain === 'Add phone')) ||
+        (key === 'name' && (plain === '' || plain === 'Title')) ||
+        (key === 'description' && (plain === '' || plain === 'Description'))
       ) {
         text = '';
       }

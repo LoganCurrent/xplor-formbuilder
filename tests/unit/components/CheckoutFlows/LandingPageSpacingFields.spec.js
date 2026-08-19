@@ -20,6 +20,32 @@ describe('LandingPageSpacingFields.vue', () => {
     expect(wrapper.emitted('update-props')[0][0]).toEqual({ marginBottom: 24 });
   });
 
+  it('edits left and right independently', () => {
+    const heading = createCustomBlock(CUSTOM_HEADING);
+    const wrapper = shallowMount(LandingPageSpacingFields, {
+      props: { block: heading },
+      ...createDefaultMocks(),
+    });
+
+    wrapper.vm.set('marginLeft', '16');
+    wrapper.vm.set('marginRight', '8');
+    expect(wrapper.emitted('update-props')[0][0]).toEqual({ marginLeft: 16 });
+    expect(wrapper.emitted('update-props')[1][0]).toEqual({ marginRight: 8 });
+  });
+
+  it('nudges spacing up and down with the stepper', () => {
+    const heading = createCustomBlock(CUSTOM_HEADING);
+    const wrapper = shallowMount(LandingPageSpacingFields, {
+      props: { block: heading },
+      ...createDefaultMocks(),
+    });
+
+    wrapper.vm.nudge('marginBottom', 1);
+    expect(wrapper.emitted('update-props')[0][0]).toEqual({ marginBottom: 9 });
+    wrapper.vm.nudge('marginLeft', -1);
+    expect(wrapper.emitted('update-props')[1][0]).toEqual({ marginLeft: 0 });
+  });
+
   it('shows padding controls only for buttons and Buy now', () => {
     const heading = createCustomBlock(CUSTOM_HEADING);
     const headingWrapper = shallowMount(LandingPageSpacingFields, {
@@ -29,6 +55,9 @@ describe('LandingPageSpacingFields.vue', () => {
     expect(headingWrapper.vm.groups.map((group) => group.prefix)).toEqual([
       'margin',
     ]);
+    expect(headingWrapper.text()).toContain('X Margin');
+    expect(headingWrapper.text()).toContain('Y Margin');
+    expect(headingWrapper.text()).not.toContain('X Padding');
 
     const button = createCustomBlock(CUSTOM_BUTTON);
     const buttonWrapper = shallowMount(LandingPageSpacingFields, {
@@ -36,17 +65,23 @@ describe('LandingPageSpacingFields.vue', () => {
       ...createDefaultMocks(),
     });
     expect(buttonWrapper.vm.groups.map((group) => group.label)).toEqual([
-      'Margin (px)',
-      'Padding (px)',
+      'Margin',
+      'Padding',
     ]);
+    expect(buttonWrapper.text()).toContain('X Padding');
+    expect(buttonWrapper.text()).toContain('Y Padding');
 
     const checkoutWrapper = shallowMount(LandingPageSpacingFields, {
       props: { block: { id: 'sys-checkout', type: SYSTEM_CHECKOUT } },
       ...createDefaultMocks(),
     });
     expect(checkoutWrapper.vm.groups.map((group) => group.label)).toEqual([
-      'Margin (px)',
-      'Button padding (px)',
+      'Margin',
+      'Button padding',
     ]);
+    expect(checkoutWrapper.text()).toContain('X Button padding');
+    expect(checkoutWrapper.text()).toContain('Y Button padding');
+    expect(checkoutWrapper.text()).toContain('X Margin');
+    expect(checkoutWrapper.text()).not.toContain('Horizontal');
   });
 });

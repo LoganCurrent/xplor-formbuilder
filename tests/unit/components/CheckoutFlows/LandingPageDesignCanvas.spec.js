@@ -84,7 +84,7 @@ describe('LandingPageDesignCanvas.vue', () => {
     await wrapper.find('.name').trigger('click');
     await wrapper.vm.$nextTick();
     const titleEditor = wrapper.find('[data-inline-editor]');
-    titleEditor.element.innerText = 'Title';
+    titleEditor.element.innerHTML = 'Title';
     await titleEditor.trigger('blur');
     expect(wrapper.emitted('update-setting')[0][0]).toEqual({
       key: 'name',
@@ -94,11 +94,24 @@ describe('LandingPageDesignCanvas.vue', () => {
     await wrapper.find('.description').trigger('click');
     await wrapper.vm.$nextTick();
     const descriptionEditor = wrapper.find('[data-inline-editor]');
-    descriptionEditor.element.innerText = 'Description';
+    descriptionEditor.element.innerHTML = 'Description';
     await descriptionEditor.trigger('blur');
     expect(wrapper.emitted('update-setting')[1][0]).toEqual({
       key: 'description',
       value: '',
+    });
+  });
+
+  it('keeps bold markup when the title is committed', async () => {
+    const wrapper = mountCanvas();
+    await wrapper.find('.name').trigger('click');
+    await wrapper.vm.$nextTick();
+    const editor = wrapper.find('[data-inline-editor]');
+    editor.element.innerHTML = '<b>Summer Camp</b>';
+    await editor.trigger('blur');
+    expect(wrapper.emitted('update-setting')[0][0]).toEqual({
+      key: 'name',
+      value: '<b>Summer Camp</b>',
     });
   });
 
@@ -189,11 +202,70 @@ describe('LandingPageDesignCanvas.vue', () => {
     expect(wrapper.vm.editingBlockId).toBe('b-h');
     await wrapper.vm.$nextTick();
     const editor = wrapper.find('[data-inline-editor]');
-    editor.element.innerText = 'Updated';
+    editor.element.innerHTML = 'Updated';
     await editor.trigger('blur');
     expect(wrapper.emitted('update-text')[0][0]).toEqual({
       id: 'b-h',
       text: 'Updated',
+    });
+  });
+
+  it('keeps bold markup when a heading is committed', async () => {
+    const layout = createDefaultLayout();
+    layout.blocks.splice(1, 0, {
+      id: 'b-h',
+      type: 'heading',
+      locked: false,
+      props: { text: 'Hello' },
+    });
+    const wrapper = mountCanvas({ layout });
+    await wrapper.find('.custom-heading').trigger('click');
+    await wrapper.vm.$nextTick();
+    const editor = wrapper.find('[data-inline-editor]');
+    editor.element.innerHTML = '<b>Hello</b>';
+    await editor.trigger('blur');
+    expect(wrapper.emitted('update-text')[0][0]).toEqual({
+      id: 'b-h',
+      text: '<b>Hello</b>',
+    });
+  });
+
+  it('emits remove-block when an empty heading is committed', async () => {
+    const layout = createDefaultLayout();
+    layout.blocks.splice(1, 0, {
+      id: 'b-h',
+      type: 'heading',
+      locked: false,
+      props: { text: 'Hello' },
+    });
+    const wrapper = mountCanvas({ layout });
+    await wrapper.find('.custom-heading').trigger('click');
+    await wrapper.vm.$nextTick();
+    const editor = wrapper.find('[data-inline-editor]');
+    editor.element.innerHTML = '   ';
+    await editor.trigger('blur');
+    expect(wrapper.emitted('remove-block')[0][0]).toBe('b-h');
+    expect(wrapper.emitted('update-text')).toBeFalsy();
+  });
+
+  it('does not remove a heading that still has default copy', async () => {
+    const layout = createDefaultLayout();
+    layout.blocks.splice(1, 0, {
+      id: 'b-h',
+      type: 'heading',
+      locked: false,
+      props: { text: 'Heading' },
+    });
+    const wrapper = mountCanvas({ layout });
+    await wrapper.find('.custom-heading').trigger('click');
+    await wrapper.vm.$nextTick();
+    const editor = wrapper.find('[data-inline-editor]');
+    editor.element.innerHTML = 'Heading';
+    await editor.trigger('blur');
+    expect(wrapper.emitted('remove-block')).toBeFalsy();
+    expect(wrapper.emitted('update-text')[0][0]).toEqual({
+      id: 'b-h',
+      text: 'Heading',
     });
   });
 
@@ -342,6 +414,58 @@ describe('LandingPageDesignCanvas.vue', () => {
     });
   });
 
+  function stubBlockRects(wrapper, height = 80, startY = 100) {
+    const shells = wrapper.findAll('[data-block-id]');
+    shells.forEach((shell, index) => {
+      const top = startY + index * height;
+      shell.element.getBoundingClientRect = () => ({
+        top,
+        bottom: top + height,
+        left: 120,
+        right: 520,
+        width: 400,
+        height,
+      });
+    });
+    wrapper.find('.canvas-card').element.getBoundingClientRect = () => ({
+      top: startY,
+      bottom: startY + shells.length * height,
+      left: 100,
+      right: 540,
+      width: 440,
+      height: shells.length * height,
+    });
+  }
+
+  it('drops at the nearest gap instead of a stale hover target', () => {
+    const wrapper = mountCanvas();
+    stubBlockRects(wrapper);
+    wrapper.vm.draggingBlockId = 'sys-title';
+    wrapper.vm.activeAfterId = null;
+    wrapper.vm.onCanvasDropEvent({
+      clientX: 300,
+      clientY: 430,
+      dataTransfer: { getData: () => 'sys-title' },
+    });
+    expect(wrapper.emitted('move')[0][0]).toEqual({
+      id: 'sys-title',
+      afterId: 'sys-remaining',
+    });
+  });
+
+  it('completes a move on dragend when drop never fired', () => {
+    const wrapper = mountCanvas();
+    stubBlockRects(wrapper);
+    wrapper.vm.draggingBlockId = 'sys-title';
+    wrapper.vm.droppedOnCanvas = false;
+    wrapper.vm.lastDropPoint = { x: 300, y: 430 };
+    wrapper.vm.onBlockDragEnd();
+    expect(wrapper.emitted('move')[0][0]).toEqual({
+      id: 'sys-title',
+      afterId: 'sys-remaining',
+    });
+  });
+
   it('saves inline text when Escape is pressed', async () => {
     const layout = createDefaultLayout();
     layout.blocks.splice(1, 0, {
@@ -354,7 +478,7 @@ describe('LandingPageDesignCanvas.vue', () => {
     await wrapper.find('.custom-heading').trigger('click');
     await wrapper.vm.$nextTick();
     const editor = wrapper.find('[data-inline-editor]');
-    editor.element.innerText = 'Saved';
+    editor.element.innerHTML = 'Saved';
     await editor.trigger('keydown', { key: 'Escape' });
     expect(wrapper.emitted('update-text')[0][0]).toEqual({
       id: 'b-h',
@@ -525,6 +649,83 @@ describe('LandingPageDesignCanvas.vue', () => {
     expect(wrapper.emitted('remove-block')[0][0]).toBe('b-text');
   });
 
+  function deleteKeyEvent(key, target) {
+    return {
+      key,
+      ctrlKey: false,
+      metaKey: false,
+      altKey: false,
+      target: target || { closest: () => null, nodeType: 1, tagName: 'DIV' },
+      preventDefault: jest.fn(),
+    };
+  }
+
+  it('removes a selected custom component with Backspace or Delete', () => {
+    const layout = createDefaultLayout();
+    layout.blocks.splice(1, 0, {
+      id: 'b-img',
+      type: 'image',
+      locked: false,
+      props: { src: 'https://example.com/a.png' },
+    });
+    const wrapper = mountCanvas({ layout, selectedBlockId: 'b-img' });
+    const backspace = deleteKeyEvent('Backspace');
+    wrapper.vm.onDeleteShortcut(backspace);
+    expect(backspace.preventDefault).toHaveBeenCalled();
+    expect(wrapper.emitted('remove-block')[0][0]).toBe('b-img');
+
+    const wrapper2 = mountCanvas({ layout, selectedBlockId: 'b-img' });
+    wrapper2.vm.onDeleteShortcut(deleteKeyEvent('Delete'));
+    expect(wrapper2.emitted('remove-block')[0][0]).toBe('b-img');
+  });
+
+  it('does not remove a heading or text block while typing in it', () => {
+    const layout = createDefaultLayout();
+    layout.blocks.splice(1, 0, {
+      id: 'b-h',
+      type: 'heading',
+      locked: false,
+      props: { text: 'Hello' },
+    });
+    const wrapper = mountCanvas({ layout, selectedBlockId: 'b-h' });
+    wrapper.vm.editingBlockId = 'b-h';
+    wrapper.vm.onDeleteShortcut(deleteKeyEvent('Backspace'));
+    expect(wrapper.emitted('remove-block')).toBeFalsy();
+  });
+
+  it('removes a selected heading when it is not being edited', () => {
+    const layout = createDefaultLayout();
+    layout.blocks.splice(1, 0, {
+      id: 'b-h',
+      type: 'heading',
+      locked: false,
+      props: { text: 'Hello' },
+    });
+    const wrapper = mountCanvas({ layout, selectedBlockId: 'b-h' });
+    wrapper.vm.onDeleteShortcut(deleteKeyEvent('Delete'));
+    expect(wrapper.emitted('remove-block')[0][0]).toBe('b-h');
+  });
+
+  it('does not remove a component while a form field is focused', () => {
+    const layout = createDefaultLayout();
+    layout.blocks.splice(1, 0, {
+      id: 'b-img',
+      type: 'image',
+      locked: false,
+      props: { src: 'https://example.com/a.png' },
+    });
+    const wrapper = mountCanvas({ layout, selectedBlockId: 'b-img' });
+    const input = { nodeType: 1, tagName: 'INPUT', closest: () => input };
+    wrapper.vm.onDeleteShortcut(deleteKeyEvent('Backspace', input));
+    expect(wrapper.emitted('remove-block')).toBeFalsy();
+  });
+
+  it('does not remove original form fields with Backspace', () => {
+    const wrapper = mountCanvas({ selectedBlockId: 'sys-title' });
+    wrapper.vm.onDeleteShortcut(deleteKeyEvent('Backspace'));
+    expect(wrapper.emitted('remove-block')).toBeFalsy();
+  });
+
   it('only shows the remove button on the selected component', () => {
     const layout = createDefaultLayout();
     layout.blocks.splice(1, 0, {
@@ -603,7 +804,7 @@ describe('LandingPageDesignCanvas.vue', () => {
     expect(wrapper.vm.editingSettingKey).toBe('name');
     await wrapper.vm.$nextTick();
     const editor = wrapper.find('[data-inline-editor]');
-    editor.element.innerText = 'Fall Camp';
+    editor.element.innerHTML = 'Fall Camp';
     await editor.trigger('blur');
     expect(wrapper.emitted('update-setting')[0][0]).toEqual({
       key: 'name',
@@ -728,6 +929,44 @@ describe('LandingPageDesignCanvas.vue', () => {
     wrapper.vm.draggingBlockId = 'b-h';
     expect(wrapper.vm.isDragPreviewActive).toBe(true);
     expect(wrapper.vm.dragPreviewLabel).toBe('Welcome to camp');
+  });
+
+  it('strips html tags from the dragged block pointer label', () => {
+    const layout = createDefaultLayout();
+    layout.blocks.splice(1, 0, {
+      id: 'b-h',
+      type: 'heading',
+      locked: false,
+      props: { text: '<b>Welcome</b> <i>to camp</i>' },
+    });
+    const wrapper = mountCanvas({ layout });
+    wrapper.vm.draggingBlockId = 'b-h';
+    expect(wrapper.vm.dragPreviewLabel).toBe('Welcome to camp');
+  });
+
+  it('highlights bold from stored html when a heading is selected', () => {
+    const layout = createDefaultLayout();
+    layout.blocks.splice(1, 0, {
+      id: 'b-h',
+      type: 'heading',
+      locked: false,
+      props: { text: '<b>Welcome</b>' },
+    });
+    const wrapper = mountCanvas({ layout, selectedBlockId: 'b-h' });
+    wrapper.vm.syncActiveFormats();
+    expect(wrapper.vm.activeFormats).toEqual({
+      bold: true,
+      italic: false,
+      underline: false,
+      strikeThrough: false,
+    });
+    const emitted = wrapper.emitted('format-state');
+    expect(emitted[emitted.length - 1][0]).toEqual({
+      bold: true,
+      italic: false,
+      underline: false,
+      strikeThrough: false,
+    });
   });
 
   it('labels a new palette drag with the component name', () => {

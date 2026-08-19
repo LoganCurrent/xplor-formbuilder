@@ -42,6 +42,23 @@ describe('LandingPageInsertGhost.vue', () => {
     });
     expect(wrapper.text()).toContain('Join now');
   });
+
+  it('shows heading copy without html tags', () => {
+    const wrapper = shallowMount(LandingPageInsertGhost, {
+      props: {
+        type: 'heading',
+        block: {
+          id: 'b-h',
+          type: 'heading',
+          props: { text: '<b>Welcome</b> <i>camp</i>' },
+        },
+      },
+      ...createDefaultMocks(),
+    });
+    expect(wrapper.text()).toContain('Welcome camp');
+    expect(wrapper.text()).not.toContain('<b>');
+    expect(wrapper.text()).not.toContain('<i>');
+  });
 });
 
 describe('LandingPageDragPreview.vue', () => {

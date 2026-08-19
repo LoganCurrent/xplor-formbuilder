@@ -12,6 +12,27 @@
           <ApolloIcon icon="xmark" :size="14" />
         </button>
       </div>
+      <p v-if="showsText" class="inspector-help">
+        Click this text on the page to edit.
+      </p>
+      <div v-if="showsFormatBar" class="inspector-row format-bar">
+        <div class="inspector-label">Decoration</div>
+        <div class="format-buttons">
+          <button
+            v-for="item in formatButtons"
+            :key="item.command"
+            type="button"
+            class="format-btn"
+            :class="{ active: Boolean(activeFormats[item.state]) }"
+            :aria-label="item.label"
+            :aria-pressed="Boolean(activeFormats[item.state])"
+            @mousedown.prevent
+            @click="$emit('format-inline', item.command)"
+          >
+            <component :is="item.tag">{{ item.char }}</component>
+          </button>
+        </div>
+      </div>
       <BBForm @submit.prevent>
         <BBFormItem v-if="selectedCustomBlock.type !== 'columns'">
           <label>Align</label>
@@ -48,10 +69,10 @@
             @update:model-value="patch({ gap: Number($event) })"
           />
         </BBFormItem>
-        <BBFormItem v-if="selectedCustomBlock.type === 'columns'">
+        <BBFormItem v-if="selectedCustomBlock.type === 'columns'" class="color-field">
           <label>Divider colour</label>
           <ApolloInputColor
-            size="medium"
+            size="small"
             :model-value="propValue('dividerColor', '#D9E7F0')"
             @update:model-value="patch({ dividerColor: $event })"
             @change="commitColor({ dividerColor: $event })"
@@ -66,17 +87,8 @@
             @update:model-value="patch({ dividerThickness: Number($event) })"
           />
         </BBFormItem>
-        <BBFormItem v-if="showsText">
-          <label>Text</label>
-          <ApolloInput
-            :model-value="propValue('text', '')"
-            :multiline="selectedCustomBlock.type === 'text'"
-            style="width: 100%"
-            @update:model-value="patch({ text: $event })"
-          />
-        </BBFormItem>
         <BBFormItem v-if="showsTypography">
-          <label>Font size</label>
+          <label>Size</label>
           <ApolloInput
             type="number"
             :model-value="propValue('fontSize', 16)"
@@ -84,10 +96,10 @@
             @update:model-value="patch({ fontSize: Number($event) })"
           />
         </BBFormItem>
-        <BBFormItem v-if="showsTypography">
+        <BBFormItem v-if="showsTypography" class="color-field">
           <label>Colour</label>
           <ApolloInputColor
-            size="medium"
+            size="small"
             :model-value="propValue('color', '#00152A')"
             @update:model-value="patch({ color: $event })"
             @change="commitColor({ color: $event })"
@@ -137,28 +149,28 @@
             @update:model-value="patch({ href: $event })"
           />
         </BBFormItem>
-        <BBFormItem v-if="selectedCustomBlock.type === 'button'">
+        <BBFormItem v-if="selectedCustomBlock.type === 'button'" class="color-field">
           <label>Button colour</label>
           <ApolloInputColor
-            size="medium"
+            size="small"
             :model-value="propValue('backgroundColor', '#00152A')"
             @update:model-value="patch({ backgroundColor: $event })"
             @change="commitColor({ backgroundColor: $event })"
           />
         </BBFormItem>
-        <BBFormItem v-if="selectedCustomBlock.type === 'button'">
+        <BBFormItem v-if="selectedCustomBlock.type === 'button'" class="color-field">
           <label>Text colour</label>
           <ApolloInputColor
-            size="medium"
+            size="small"
             :model-value="propValue('color', '#FFFFFF')"
             @update:model-value="patch({ color: $event })"
             @change="commitColor({ color: $event })"
           />
         </BBFormItem>
-        <BBFormItem v-if="selectedCustomBlock.type === 'divider'">
+        <BBFormItem v-if="selectedCustomBlock.type === 'divider'" class="color-field">
           <label>Colour</label>
           <ApolloInputColor
-            size="medium"
+            size="small"
             :model-value="propValue('color', '#D9E7F0')"
             @update:model-value="patch({ color: $event })"
             @change="commitColor({ color: $event })"
@@ -201,6 +213,24 @@
         Click this text on the page to edit. You can still change typography
         here.
       </p>
+      <div v-if="showsFormatBar" class="inspector-row format-bar">
+        <div class="inspector-label">Decoration</div>
+        <div class="format-buttons">
+          <button
+            v-for="item in formatButtons"
+            :key="'sys-' + item.command"
+            type="button"
+            class="format-btn"
+            :class="{ active: Boolean(activeFormats[item.state]) }"
+            :aria-label="item.label"
+            :aria-pressed="Boolean(activeFormats[item.state])"
+            @mousedown.prevent
+            @click="$emit('format-inline', item.command)"
+          >
+            <component :is="item.tag">{{ item.char }}</component>
+          </button>
+        </div>
+      </div>
       <BBForm @submit.prevent>
         <BBFormItem v-if="showsSystemAlign">
           <label>Align</label>
@@ -212,17 +242,17 @@
             @change="patch({ align: $event })"
           />
         </BBFormItem>
-        <BBFormItem v-if="isCheckoutPackage">
+        <BBFormItem v-if="isCheckoutPackage" class="color-field">
           <label>Button colour</label>
           <ApolloInputColor
-            size="medium"
+            size="small"
             :model-value="settingValue('button_color', '#00152A')"
             @update:model-value="patchSetting('button_color', $event)"
             @change="commitSetting('button_color', $event)"
           />
         </BBFormItem>
         <BBFormItem v-if="showsSystemTypography">
-          <label>Font size</label>
+          <label>Size</label>
           <ApolloInput
             type="number"
             :model-value="propValue('fontSize', systemFontSize)"
@@ -230,10 +260,10 @@
             @update:model-value="patch({ fontSize: Number($event) })"
           />
         </BBFormItem>
-        <BBFormItem v-if="showsSystemTypography">
+        <BBFormItem v-if="showsSystemTypography" class="color-field">
           <label>Colour</label>
           <ApolloInputColor
-            size="medium"
+            size="small"
             :model-value="propValue('color', '#00152A')"
             @update:model-value="patch({ color: $event })"
             @change="commitColor({ color: $event })"
@@ -283,6 +313,15 @@ export default {
     pageCopy: {
       type: Object,
       default: () => ({}),
+    },
+    activeFormats: {
+      type: Object,
+      default: () => ({
+        bold: false,
+        italic: false,
+        underline: false,
+        strikeThrough: false,
+      }),
     },
   },
   computed: {
@@ -351,6 +390,34 @@ export default {
       const type = this.selectedCustomBlock?.type;
       return type === 'heading' || type === 'text';
     },
+    showsFormatBar() {
+      return (
+        this.showsTypography ||
+        this.showsText ||
+        this.isSystemCopyBlock ||
+        this.isCheckoutPackage
+      );
+    },
+    formatButtons() {
+      return [
+        { command: 'bold', state: 'bold', label: 'Bold', char: 'B', tag: 'b' },
+        { command: 'italic', state: 'italic', label: 'Italic', char: 'I', tag: 'i' },
+        {
+          command: 'underline',
+          state: 'underline',
+          label: 'Underline',
+          char: 'U',
+          tag: 'u',
+        },
+        {
+          command: 'strikeThrough',
+          state: 'strikeThrough',
+          label: 'Strikethrough',
+          char: 'S',
+          tag: 's',
+        },
+      ];
+    },
     alignChoices() {
       return [
         { label: 'Left', value: 'left' },
@@ -406,6 +473,10 @@ export default {
 };
 </script>
 <style lang="scss" scoped>
+.inspector {
+  min-width: 0;
+}
+
 .inspector-header {
   display: flex;
   align-items: flex-start;
@@ -449,5 +520,118 @@ export default {
   color: #8b9bac;
   line-height: 1.4;
   margin-bottom: 1rem;
+}
+
+.inspector :deep(.bb-form-item) {
+  display: grid;
+  grid-template-columns: 6.75rem minmax(0, 1fr);
+  column-gap: 0.75rem;
+  align-items: center;
+}
+
+.inspector :deep(.bb-form-item > label) {
+  grid-column: 1;
+  margin-bottom: 0;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.25;
+  color: #1d364b;
+}
+
+.inspector :deep(.bb-form-item > :not(label)) {
+  grid-column: 2;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.inspector :deep(.bb-form-item.image-field) {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.inspector :deep(.bb-form-item.image-field > label),
+.inspector :deep(.bb-form-item.image-field > :not(label)) {
+  grid-column: 1;
+}
+
+.inspector :deep(.bb-form-item.image-field > label) {
+  margin-bottom: 0.5rem;
+}
+
+.inspector :deep(.bb-form-item.color-field > :not(label)) {
+  min-width: 0;
+  width: 100%;
+}
+
+.inspector :deep(xpl-input),
+.inspector :deep(.xpl-input) {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.inspector :deep(.image-field-actions) {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.5rem;
+  width: auto;
+  max-width: 100%;
+}
+
+.inspector :deep(.image-field-actions xpl-input),
+.inspector :deep(.image-field-actions .xpl-input) {
+  display: inline-flex;
+  width: auto;
+  max-width: none;
+  min-width: 0;
+}
+
+.inspector-row {
+  display: grid;
+  grid-template-columns: 6.75rem minmax(0, 1fr);
+  column-gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.inspector-label {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.25;
+  color: #1d364b;
+}
+
+.format-bar {
+  margin-bottom: 1rem;
+}
+
+.format-buttons {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.format-btn {
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid #d9e7f0;
+  border-radius: 4px;
+  background: #fff;
+  color: #1d364b;
+  cursor: pointer;
+}
+
+.format-btn:hover {
+  border-color: #1589c2;
+  background: #f3f9fc;
+}
+
+.format-btn.active {
+  border-color: #1589c2;
+  background: #e8f4fa;
+  color: #0b6a99;
 }
 </style>

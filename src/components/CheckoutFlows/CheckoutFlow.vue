@@ -87,7 +87,7 @@
               <template #trigger>
                 <span class="left-space right-space">
                   <ApolloButton variant="secondary" size="sm">
-                    Settings
+                    Options
                     <ApolloIcon icon="chevron-down" />
                   </ApolloButton>
                 </span>
@@ -291,7 +291,7 @@
                 :class="['link', tabs.fields ? 'active' : '']"
                 @click="toggleTab('fields')"
               >
-                Registration Fields Settings
+                Registration Fields
               </div>
               <div
                 v-if="$store.getters.isHQ"

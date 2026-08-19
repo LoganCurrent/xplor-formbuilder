@@ -1,10 +1,16 @@
 <template>
   <transition name="fade">
-    <div class="modal show" style="display: block">
+    <div
+      class="modal show"
+      :class="{ 'below-growth-hub-nav': $isGrowthHubActive }"
+      style="display: block"
+    >
       <div class="modal-dialog">
         <div class="modal-content">
           <div class="modal-header">
-            <div class="v2__heading">Design this Landing Page</div>
+            <div class="v2__heading">
+              Design {{ checkoutflow.name || 'Landing Page' }}
+            </div>
             <div class="header-actions">
               <div v-if="isVisualEditorEnabled" class="history-actions">
                 <ApolloTooltip text="Undo (Ctrl+Z)" position="bottom-middle">
@@ -34,12 +40,6 @@
                   </ApolloButton>
                 </ApolloTooltip>
               </div>
-              <a
-                href="#advanced"
-                class="advanced"
-                @click.prevent="toggleAdvanced"
-                >{{ advanced ? 'Hide' : 'Show' }} Advanced</a
-              >
               <ApolloButton
                 variant="primary"
                 @click.stop="saveDetails"
@@ -110,13 +110,14 @@
                     :page-copy="pageCopy"
                     :preview-font-family="previewFontFamily"
                     :preview-block-id="previewBlockId"
-                    @select="selectedBlockId = $event"
+                    @select="onCanvasSelect"
                     @drop="onCanvasDrop"
                     @move="onCanvasMove"
                     @remove-block="onCanvasRemoveBlock"
                     @cancel-place="onPaletteDragEnd"
                     @update-text="onCanvasTextUpdate"
                     @update-setting="onCanvasSettingUpdate"
+                    @format-state="onFormatState"
                   />
                   <div v-else class="iframe-wrap">
                     <iframe
@@ -124,7 +125,7 @@
                       ref="previewIframe"
                       src=""
                       class="preview-rendering"
-                      height="100vh"
+                      height="100%"
                     ></iframe>
                   </div>
                 </div>
@@ -137,13 +138,15 @@
                   :selected-block="selectedBlock"
                   :page-font="formFields['key-page-font-family']"
                   :page-copy="pageCopy"
+                  :active-formats="activeFormats"
                   @update-props="onBlockPropsUpdate"
                   @update-setting="onCanvasSettingUpdate"
                   @remove="onRemoveSelectedBlock"
                   @upload-image="onBlockImageUpload"
-                  @close="selectedBlockId = null"
+                  @close="onCanvasSelect(null)"
                   @preview-font="onBlockFontPreview"
                   @end-history-gesture="endHistoryGesture"
+                  @format-inline="onFormatInline"
                 >
                   <LandingPageChromeFields
                     :fields="fieldsComputed"
@@ -188,6 +191,7 @@ import {
   moveBlockAfter,
   parsePageLayout,
   removeBlock,
+  shouldDeleteEmptyTextBlock,
   stringifyPageLayout,
   updateBlockProps,
 } from '@/utils/landingPageLayout';
@@ -211,7 +215,6 @@ export default {
   },
   data() {
     return {
-      advanced: false,
       settings: {
         template: {},
       },
@@ -260,6 +263,12 @@ export default {
       },
       designHistory: createDesignHistory(),
       historyTick: 0,
+      activeFormats: {
+        bold: false,
+        italic: false,
+        underline: false,
+        strikeThrough: false,
+      },
     };
   },
   created() {
@@ -364,12 +373,7 @@ export default {
     },
     fieldsComputed() {
       const list = this.fields || [];
-      const visible = this.advanced
-        ? list
-        : list.filter((f) => !f.advanced);
-      return visible.filter(
-        (f) => f.key !== PAGE_LAYOUT_TEMPLATE_KEY
-      );
+      return list.filter((f) => f.key !== PAGE_LAYOUT_TEMPLATE_KEY);
     },
     isVisualEditorEnabled() {
       return (
@@ -472,9 +476,6 @@ export default {
         this.fieldEdited();
       }
     },
-    toggleAdvanced() {
-      this.advanced = !this.advanced;
-    },
     fieldEdited: _.debounce(function customFunction() {
       if (this.isVisualEditorEnabled) {
         return;
@@ -540,7 +541,7 @@ export default {
         return;
       }
       if (data.type === 'select') {
-        this.selectedBlockId = data.id || null;
+        this.onCanvasSelect(data.id || null);
         return;
       }
       if (data.type === 'slots') {
@@ -604,7 +605,33 @@ export default {
         }
       });
     },
+    removeEmptyTextBlockIfNeeded(id) {
+      const block = findBlock(this.pageLayout, id);
+      if (!shouldDeleteEmptyTextBlock(block)) {
+        return false;
+      }
+      this.onCanvasRemoveBlock(id);
+      return true;
+    },
+    onCanvasSelect(id) {
+      const previousId = this.selectedBlockId;
+      if (previousId && previousId !== id) {
+        this.removeEmptyTextBlockIfNeeded(previousId);
+      }
+      this.selectedBlockId = id;
+    },
     onCanvasTextUpdate({ id, text }) {
+      const block = findBlock(this.pageLayout, id);
+      if (
+        block &&
+        shouldDeleteEmptyTextBlock({
+          ...block,
+          props: { ...block.props, text },
+        })
+      ) {
+        this.onCanvasRemoveBlock(id);
+        return;
+      }
       this.applyDocumentChange(() => {
         this.selectedBlockId = id;
         this.pageLayout = updateBlockProps(this.pageLayout, id, { text });
@@ -630,7 +657,7 @@ export default {
       if (event.target?.closest?.('.canvas-card')) {
         return;
       }
-      this.selectedBlockId = null;
+      this.onCanvasSelect(null);
     },
     onPageFontPreview(font) {
       this.previewPageFont = font;
@@ -642,6 +669,17 @@ export default {
     },
     previewCanvas() {
       return this.$refs.designCanvas;
+    },
+    onFormatInline(command) {
+      this.previewCanvas()?.applyInlineFormat?.(command);
+    },
+    onFormatState(formats) {
+      this.activeFormats = {
+        bold: Boolean(formats?.bold),
+        italic: Boolean(formats?.italic),
+        underline: Boolean(formats?.underline),
+        strikeThrough: Boolean(formats?.strikeThrough),
+      };
     },
     onPreviewPaneDragOver(event) {
       if (event.target?.closest?.('.design-canvas')) {
@@ -926,30 +964,44 @@ export default {
 };
 </script>
 <style lang="scss" scoped>
+.modal.show {
+  position: fixed;
+  top: 3.25rem;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: auto;
+  margin: 0;
+}
+
+.modal.show.below-growth-hub-nav {
+  top: 4rem;
+}
+
 .modal-dialog {
-  max-width: 100vw;
+  max-width: 100%;
+  height: 100%;
   margin: 0;
 }
 
 .modal-content {
-  height: 100vh;
+  height: 100%;
   border-radius: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .modal-body {
   padding: 0;
   max-height: none !important;
+  flex: 1;
+  min-height: 0;
 }
 
 .modal .modal-content .modal-header {
   font-size: 0.875rem;
   color: rgb(29, 54, 75);
-}
-
-.modal .modal-content .modal-header .advanced {
-  color: #8b9bac;
-  font-size: 0.75rem;
-  margin-right: 1rem;
+  flex-shrink: 0;
 }
 
 .header-actions {
@@ -969,14 +1021,14 @@ export default {
 }
 
 .modal-body > .modal-container > .bb-aside {
-  height: calc(100vh - 3.75rem);
-  min-height: calc(100vh - 3.75rem);
+  height: 100%;
+  min-height: 0;
   padding: 1.5rem;
 }
 
 .modal-body > .modal-container > .bb-main {
-  height: calc(100vh - 3.75rem);
-  min-height: calc(100vh - 3.75rem);
+  height: 100%;
+  min-height: 0;
 }
 
 .heading {
@@ -989,7 +1041,7 @@ export default {
 .preview {
   width: 100%;
   overflow-y: auto;
-  max-height: calc(100vh - 8rem);
+  max-height: calc(100% - 4rem);
 }
 
 .preview .bb-aside {
@@ -1165,24 +1217,31 @@ iframe.preview-rendering.mobile {
   background-color: hsla(0, 0%, 100%, 0.54);
 }
 
+.modal-body > .modal-container {
+  height: 100%;
+}
+
 .modal-body > .modal-container.visual-editor {
   display: flex;
+  height: 100%;
 }
 
 .side-width,
 .inspector-col {
   width: 20%;
   min-width: 16rem;
+  max-width: 22rem;
+  overflow-x: hidden;
   overflow-y: auto;
 }
 
 .palette-col {
   min-width: 14rem;
   max-width: 16rem;
-  height: calc(100vh - 3.75rem);
-  min-height: calc(100vh - 3.75rem);
+  height: 100%;
+  min-height: 0;
   padding: 1.5rem;
-  overflow-y: auto;
+  overflow: visible;
 }
 
 .iframe-wrap {
@@ -1193,5 +1252,29 @@ iframe.preview-rendering.mobile {
   position: absolute;
   inset: 0;
   z-index: 2;
+}
+</style>
+<style lang="scss">
+/* Apollo hardcodes .xpl-input-color__display to 280px / min-width 200px.
+   Stretch the trigger to the host; leave the popover menu and flex display alone. */
+.inspector-col xpl-input.xpl-input--color,
+.inspector-col xpl-input[type='color'],
+.inspector-col xpl-input.xpl-input--color xpl-input-color,
+.inspector-col xpl-input.xpl-input--color xpl-popover,
+.inspector-col xpl-input.xpl-input--color .xpl-popover,
+.inspector-col xpl-input.xpl-input--color [slot='trigger'],
+.inspector-col xpl-input.xpl-input--color > xpl-input-color xpl-popover span[role='button'] {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.inspector-col .xpl-input-color__display {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 </style>

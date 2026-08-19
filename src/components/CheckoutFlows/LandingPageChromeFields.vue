@@ -2,7 +2,13 @@
   <BBForm @submit.prevent>
     <div v-for="field in fields" :key="field.order">
       <hr v-if="field.type === 'divider'" />
-      <BBFormItem v-if="field.type !== 'divider'">
+      <BBFormItem
+        v-if="field.type !== 'divider'"
+        :class="{
+          'color-field': field.type === 'color',
+          'image-field': field.type === 'image',
+        }"
+      >
         <label>{{ field.label }}</label>
 
         <ApolloInput
@@ -68,18 +74,17 @@
           </ApolloButton>
         </div>
 
-        <div>
+        <div v-if="field.type === 'color'">
           <ApolloInputColor
-            size="medium"
+            size="small"
             show-alpha
             :model-value="formFields[field.key]"
-            v-if="field.type === 'color'"
             @update:model-value="onFieldInput(field, $event)"
             @change="onFieldCommit(field, $event)"
             :error="fieldErrors[field.key]"
           />
         </div>
-        <div class="display-caption subdued">
+        <div v-if="field.helper" class="display-caption subdued">
           {{ field.helper }}
         </div>
       </BBFormItem>
@@ -151,8 +156,17 @@ export default {
 }
 .image-field-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  flex-direction: row;
+  flex-wrap: nowrap;
   align-items: center;
+  gap: 0.5rem;
+  width: auto;
+}
+
+.image-field-actions :deep(xpl-input),
+.image-field-actions :deep(.xpl-input) {
+  display: inline-flex;
+  width: auto;
+  max-width: none;
 }
 </style>

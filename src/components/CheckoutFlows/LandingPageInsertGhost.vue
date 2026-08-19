@@ -85,7 +85,7 @@
 </template>
 <script>
 import { cssFontFamily } from '@/utils/landingPageFonts';
-import { paddingStyleFromBlock } from '@/utils/landingPageLayout';
+import { paddingStyleFromBlock, plainTextFromHtml } from '@/utils/landingPageLayout';
 
 export default {
   name: 'LandingPageInsertGhost',
@@ -136,11 +136,20 @@ export default {
   methods: {
     settingDisplay(key, fallback) {
       const value = this.settings[key];
-      return value == null || value === '' ? fallback : value;
+      if (value == null || value === '') {
+        return fallback;
+      }
+      return plainTextFromHtml(value);
     },
     prop(key, fallback) {
       const value = this.block && this.block.props && this.block.props[key];
-      return value == null || value === '' ? fallback : value;
+      if (value == null || value === '') {
+        return fallback;
+      }
+      if (typeof value === 'string' && (key === 'text' || key === 'alt')) {
+        return plainTextFromHtml(value);
+      }
+      return value;
     },
     textStyle(defaults) {
       return {

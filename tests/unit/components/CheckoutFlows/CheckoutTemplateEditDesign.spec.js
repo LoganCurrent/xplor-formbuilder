@@ -26,6 +26,7 @@ const mockTemplate = {
 const mockCheckoutflow = {
   id: 42,
   uuid: 'test-uuid-1234',
+  name: 'Summer Camp',
   settings: {
     template: { button_color: '#000' },
   },
@@ -663,5 +664,64 @@ describe('CheckoutTemplateEditDesign.vue', () => {
       });
       expect(wrapper.vm.pageLayout.blocks[1].type).toBe('heading');
     });
+
+    it('removes an empty heading when its text is cleared', () => {
+      const wrapper = mountVisualEditor();
+      wrapper.vm.insertAt('sys-title', 'heading');
+      const headingId = wrapper.vm.pageLayout.blocks[1].id;
+      wrapper.vm.onCanvasTextUpdate({ id: headingId, text: '   ' });
+      expect(
+        wrapper.vm.pageLayout.blocks.some((block) => block.id === headingId)
+      ).toBe(false);
+      expect(wrapper.vm.selectedBlockId).toBeNull();
+    });
+
+    it('removes an empty heading when it is deselected', () => {
+      const wrapper = mountVisualEditor();
+      wrapper.vm.insertAt('sys-title', 'heading');
+      const headingId = wrapper.vm.pageLayout.blocks[1].id;
+      wrapper.vm.onBlockPropsUpdate({ text: '' });
+      wrapper.vm.onCanvasSelect(null);
+      expect(
+        wrapper.vm.pageLayout.blocks.some((block) => block.id === headingId)
+      ).toBe(false);
+    });
+  });
+
+  it('titles the editor with the landing page name', () => {
+    const wrapper = mountComponent(false);
+    expect(wrapper.find('.v2__heading').text()).toBe('Design Summer Camp');
+  });
+
+  it('always includes advanced chrome fields', () => {
+    const wrapper = shallowMount(CheckoutTemplateEditDesign, {
+      props: {
+        checkoutflow: mockCheckoutflow,
+        template: {
+          id: 1,
+          fields: JSON.stringify([
+            { key: 'button_color', type: 'color', order: 1, default: '#fff' },
+            {
+              key: 'key-logo-width',
+              type: 'number',
+              order: 2,
+              default: 200,
+              advanced: true,
+            },
+            { key: 'key-page-layout', type: 'text', order: 3, default: '' },
+          ]),
+        },
+      },
+      ...createDefaultMocks({
+        featureFlags: { landingPageEditDesignUrlRewrite: false },
+        getters: { currentAccountSubdomain: 'testaccount' },
+      }),
+    });
+
+    expect(wrapper.find('.advanced').exists()).toBe(false);
+    expect(wrapper.vm.fieldsComputed.map((field) => field.key)).toEqual([
+      'button_color',
+      'key-logo-width',
+    ]);
   });
 });

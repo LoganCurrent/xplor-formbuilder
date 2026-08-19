@@ -54,6 +54,88 @@ export function isLockedBlock(block: PageBlock): boolean {
   );
 }
 
+const ALLOWED_INLINE_TAGS = new Set([
+  'B',
+  'STRONG',
+  'I',
+  'EM',
+  'U',
+  'S',
+  'STRIKE',
+  'DEL',
+  'BR',
+]);
+
+export function plainTextFromHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/?(?:b|strong|i|em|u|s|strike|del)[^>]*>/gi, '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"');
+}
+
+export function isEmptyEditableText(value: unknown): boolean {
+  return !plainTextFromHtml(value).trim();
+}
+
+export function shouldDeleteEmptyTextBlock(
+  block: PageBlock | null | undefined
+): boolean {
+  if (!block || isLockedBlock(block)) {
+    return false;
+  }
+  if (block.type !== CUSTOM_HEADING && block.type !== CUSTOM_TEXT) {
+    return false;
+  }
+  return isEmptyEditableText(block.props?.text);
+}
+
+export function sanitizeInlineHtml(html: unknown): string {
+  const raw = String(html ?? '');
+  if (!raw) {
+    return '';
+  }
+  if (typeof document === 'undefined' || !document.createElement) {
+    return raw.replace(/<(?!\/?(?:b|strong|i|em|u|s|strike|del|br)\b)[^>]*>/gi, '');
+  }
+  const template = document.createElement('template');
+  template.innerHTML = raw;
+  const walk = (node: Node) => {
+    Array.from(node.childNodes).forEach((child) => {
+      if (child.nodeType === Node.TEXT_NODE) {
+        return;
+      }
+      if (child.nodeType !== Node.ELEMENT_NODE) {
+        node.removeChild(child);
+        return;
+      }
+      const el = child as HTMLElement;
+      if (el.tagName === 'SCRIPT' || el.tagName === 'STYLE') {
+        node.removeChild(el);
+        return;
+      }
+      if (!ALLOWED_INLINE_TAGS.has(el.tagName)) {
+        while (el.firstChild) {
+          node.insertBefore(el.firstChild, el);
+        }
+        node.removeChild(el);
+        walk(node);
+        return;
+      }
+      while (el.attributes.length) {
+        el.removeAttribute(el.attributes[0].name);
+      }
+      walk(el);
+    });
+  };
+  walk(template.content);
+  return template.innerHTML;
+}
+
 export function createBlockId(): string {
   return `b-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -671,4 +753,35 @@ export function dropAfterIds(layout: PageLayout): Array<string | null> {
     ids.push(block.id);
   }
   return ids;
+}
+
+export type DropSlot = {
+  afterId: string | null;
+  x: number;
+  y: number;
+  parentId?: string;
+  columnIndex?: number;
+};
+
+/** Pick the insertion slot closest to the pointer. */
+export function nearestDropSlot<T extends { x: number; y: number }>(
+  slots: T[],
+  clientX: number,
+  clientY: number
+): T | null {
+  if (!slots.length) {
+    return null;
+  }
+  let best = slots[0];
+  let bestDist = Infinity;
+  for (const slot of slots) {
+    const dx = clientX - slot.x;
+    const dy = clientY - slot.y;
+    const dist = dx * dx + dy * dy;
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = slot;
+    }
+  }
+  return best;
 }

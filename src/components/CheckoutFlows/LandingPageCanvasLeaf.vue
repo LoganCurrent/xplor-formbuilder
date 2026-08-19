@@ -7,17 +7,14 @@
     contenteditable="true"
     @blur="$emit('commit-setting', 'name', $event)"
     @keydown="$emit('setting-keydown', 'name', $event)"
-  >
-    {{ settingDisplay('name', 'Title') }}
-  </div>
+  ></div>
   <div
     v-else-if="block.type === 'system.title'"
     class="name editable-copy"
     :style="textStyle({ fontSize: 18, fontWeight: 600 })"
     @click.stop="$emit('setting-click', 'name', $event)"
-  >
-    {{ settingDisplay('name', 'Title') }}
-  </div>
+    v-html="settingHtml('name', 'Title')"
+  ></div>
   <div
     v-else-if="
       block.type === 'system.description' && isEditingSetting('description')
@@ -28,17 +25,14 @@
     contenteditable="true"
     @blur="$emit('commit-setting', 'description', $event)"
     @keydown="$emit('setting-keydown', 'description', $event)"
-  >
-    {{ settingDisplay('description', 'Description') }}
-  </div>
+  ></div>
   <div
     v-else-if="block.type === 'system.description'"
     class="description editable-copy"
     :style="textStyle({ fontSize: 16 })"
     @click.stop="$emit('setting-click', 'description', $event)"
-  >
-    {{ settingDisplay('description', 'Description') }}
-  </div>
+    v-html="settingHtml('description', 'Description')"
+  ></div>
   <div
     v-else-if="block.type === 'system.price'"
     class="pricing locked-copy"
@@ -69,8 +63,11 @@
         contenteditable="true"
         @blur="$emit('commit-setting', 'button_text', $event)"
         @keydown="$emit('setting-keydown', 'button_text', $event)"
-      >{{ settingDisplay('button_text', 'Buy now') }}</span>
-      <span v-else>{{ settingDisplay('button_text', 'Buy now') }}</span>
+      ></span>
+      <span
+        v-else
+        v-html="settingHtml('button_text', 'Buy now')"
+      ></span>
     </div>
     <div class="help-footer">
       Need help? Email us at
@@ -113,17 +110,14 @@
     contenteditable="true"
     @blur="$emit('commit-edit', $event)"
     @keydown="$emit('editor-keydown', $event)"
-  >
-    {{ prop('text', 'Heading') }}
-  </h2>
+  ></h2>
   <h2
     v-else-if="block.type === 'heading'"
     class="custom-heading editable-copy"
     :style="textStyle({ fontSize: 24, fontWeight: 600 })"
     @click.stop="$emit('editable-click', $event)"
-  >
-    {{ prop('text', 'Heading') }}
-  </h2>
+    v-html="inlineHtml('Heading')"
+  ></h2>
   <p
     v-else-if="block.type === 'text' && editing"
     data-inline-editor
@@ -132,17 +126,14 @@
     contenteditable="true"
     @blur="$emit('commit-edit', $event)"
     @keydown="$emit('editor-keydown', $event)"
-  >
-    {{ prop('text', 'Add your text here') }}
-  </p>
+  ></p>
   <p
     v-else-if="block.type === 'text'"
     class="custom-text editable-copy"
     :style="textStyle({ fontSize: 16 })"
     @click.stop="$emit('editable-click', $event)"
-  >
-    {{ prop('text', 'Add your text here') }}
-  </p>
+    v-html="inlineHtml('Add your text here')"
+  ></p>
   <img
     v-else-if="block.type === 'image' && prop('src', '')"
     class="custom-image"
@@ -170,8 +161,8 @@
       contenteditable="true"
       @blur="$emit('commit-edit', $event)"
       @keydown="$emit('editor-keydown', $event)"
-    >{{ prop('text', 'Click here') }}</span>
-    <span v-else>{{ prop('text', 'Click here') }}</span>
+    ></span>
+    <span v-else v-html="inlineHtml('Click here')"></span>
   </div>
   <hr
     v-else-if="block.type === 'divider'"
@@ -185,7 +176,10 @@
 </template>
 <script>
 import { cssFontFamily } from '@/utils/landingPageFonts';
-import { paddingStyleFromBlock } from '@/utils/landingPageLayout';
+import {
+  paddingStyleFromBlock,
+  sanitizeInlineHtml,
+} from '@/utils/landingPageLayout';
 
 export default {
   name: 'LandingPageCanvasLeaf',
@@ -270,9 +264,23 @@ export default {
       const value = this.settings[key];
       return value == null || value === '' ? fallback : value;
     },
+    settingHtml(key, fallback) {
+      const value = this.settings[key];
+      if (value == null || value === '') {
+        return fallback;
+      }
+      return sanitizeInlineHtml(value);
+    },
     prop(key, fallback) {
       const value = this.block.props && this.block.props[key];
       return value == null || value === '' ? fallback : value;
+    },
+    inlineHtml(fallback) {
+      const value = this.block.props && this.block.props.text;
+      if (value == null || value === '') {
+        return fallback;
+      }
+      return sanitizeInlineHtml(value);
     },
     textStyle(defaults) {
       const family =

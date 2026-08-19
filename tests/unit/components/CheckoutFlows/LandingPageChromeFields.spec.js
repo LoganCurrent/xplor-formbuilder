@@ -1,4 +1,4 @@
-import { shallowMount } from '@vue/test-utils';
+import { mount, shallowMount } from '@vue/test-utils';
 import LandingPageChromeFields from '@/components/CheckoutFlows/LandingPageChromeFields.vue';
 import { createDefaultMocks } from 'tests/test-helpers';
 
@@ -20,6 +20,34 @@ describe('LandingPageChromeFields.vue', () => {
 
     wrapper.vm.clearImage(fields[0]);
     expect(wrapper.emitted('clear-image')[0][0]).toBe('key-logo');
+  });
+
+  it('shows change and remove actions side by side for the logo field', () => {
+    const mocks = createDefaultMocks();
+    const wrapper = mount(LandingPageChromeFields, {
+      props: {
+        fields,
+        formFields: { 'key-logo': 'https://example.com/logo.png' },
+        fieldErrors: {},
+        fontChoices: [],
+      },
+      ...mocks,
+      global: {
+        ...mocks.global,
+        stubs: {
+          ...mocks.global.stubs,
+          BBForm: { template: '<form><slot /></form>' },
+          BBFormItem: { template: '<div class="bb-form-item"><slot /></div>' },
+          ApolloInputFile: { template: '<div><slot /></div>' },
+          ApolloButton: { template: '<button type="button"><slot /></button>' },
+        },
+      },
+    });
+
+    expect(wrapper.find('.image-field-preview').exists()).toBe(false);
+    expect(wrapper.find('.image-field-actions').exists()).toBe(true);
+    expect(wrapper.text()).toContain('Change Image');
+    expect(wrapper.text()).toContain('Remove');
   });
 
   it('emits preview-font while hovering a font option', () => {
