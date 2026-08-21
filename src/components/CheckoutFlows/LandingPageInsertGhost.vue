@@ -22,7 +22,11 @@
       >
         {{ formattedPrice }}
       </div>
-      <div v-else-if="type === 'system.remaining'" class="remaining">
+      <div
+        v-else-if="type === 'system.remaining'"
+        class="remaining"
+        :style="textStyle({ fontSize: 16, fontWeight: 600 })"
+      >
         Limited availability
       </div>
       <div v-else-if="type === 'system.checkoutPackage'" class="checkout-ghost">
@@ -114,21 +118,40 @@ export default {
   computed: {
     imageStyle() {
       return {
-        width: this.prop('width', 100) + '%',
-        marginLeft: 'auto',
-        marginRight: 'auto',
+        width: '100%',
+        height: 'auto',
+        display: 'block',
       };
     },
     buttonStyle() {
       return {
         backgroundColor: this.prop('backgroundColor', '#00152A'),
         color: this.prop('color', '#FFFFFF'),
+        fontSize: `${this.prop('fontSize', 16)}px`,
+        fontFamily: cssFontFamily(this.prop('fontFamily', this.pageFont)),
+        fontWeight: this.prop('fontWeight', 600),
+        width: '100%',
+        maxWidth: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        boxSizing: 'border-box',
         ...paddingStyleFromBlock(this.block || { type: this.type }),
       };
     },
     checkoutButtonStyle() {
       return {
         backgroundColor: this.settings.button_color || '#00152A',
+        color: this.prop('color', '#FFFFFF'),
+        fontSize: `${this.prop('fontSize', 16)}px`,
+        fontFamily: cssFontFamily(this.prop('fontFamily', this.pageFont)),
+        fontWeight: this.prop('fontWeight', 600),
+        width: '100%',
+        maxWidth: '100%',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        boxSizing: 'border-box',
         ...paddingStyleFromBlock(this.block || { type: this.type }),
       };
     },
@@ -157,6 +180,9 @@ export default {
         color: this.prop('color', '#00152A'),
         fontFamily: cssFontFamily(this.prop('fontFamily', this.pageFont)),
         fontWeight: this.prop('fontWeight', defaults.fontWeight || 400),
+        width: '100%',
+        display: 'block',
+        boxSizing: 'border-box',
       };
     },
   },
@@ -166,6 +192,11 @@ export default {
 .insert-ghost {
   pointer-events: none;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
+  box-sizing: border-box;
   padding: 0.35rem;
   text-align: center;
   border: 2px dashed #1589c2;
@@ -173,7 +204,15 @@ export default {
   background: rgba(21, 137, 194, 0.08);
 }
 .insert-ghost-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
   opacity: 0.72;
+}
+.insert-ghost-body > * {
+  width: 100%;
+  box-sizing: border-box;
 }
 .name,
 .custom-heading {
@@ -196,18 +235,18 @@ export default {
   padding: 0.75rem 1.25rem;
   font-weight: 600;
   border-radius: 4px;
-  margin: 0 auto;
   box-sizing: border-box;
   white-space: nowrap;
   text-align: center;
-}
-.cta {
   width: 100%;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .custom-button {
-  width: auto;
-  min-width: 10rem;
-  display: inline-block;
+  min-width: 0;
+  margin: 0;
 }
 .checkout-ghost .help-footer {
   margin: 0.75rem -0.35rem 0;
@@ -246,6 +285,8 @@ export default {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
+  width: 100%;
+  flex: 1 1 auto;
 }
 .column-ghost-cell {
   min-height: 2.5rem;

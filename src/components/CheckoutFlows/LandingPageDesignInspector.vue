@@ -1,6 +1,206 @@
 <template>
-  <div class="inspector">
-    <template v-if="selectedCustomBlock">
+  <div class="inspector" @keydown.enter.capture="onInspectorEnter">
+    <template v-if="isLayoutBlock">
+      <div class="inspector-header">
+        <div class="inspector-heading">{{ selectedLabel }}</div>
+        <button
+          type="button"
+          class="inspector-close"
+          aria-label="Close"
+          @click="$emit('close')"
+        >
+          <ApolloIcon icon="xmark" :size="14" />
+        </button>
+      </div>
+      <p v-if="isSectionBlock" class="inspector-help">
+        Each row can hold at most two sections. Drop left or right to pair them;
+        drop near the top or bottom for a new full-width row.
+      </p>
+      <p v-else-if="isCardBlock" class="inspector-help">
+        Components must live on a card. Drop left or right of a card to sit
+        beside it at 47% with a 2% gap. Drop above or below to stack and grow
+        the section. Drag any card edge or corner to resize.
+      </p>
+      <template v-if="isCardBlock">
+        <div class="inspector-row">
+          <div class="inspector-label">Horizontal position</div>
+          <div class="format-buttons">
+            <button
+              v-for="item in alignChoices"
+              :key="'card-h-' + item.value"
+              type="button"
+              class="format-btn"
+              :class="{ active: propValue('align', 'center') === item.value }"
+              :aria-label="item.label"
+              :aria-pressed="propValue('align', 'center') === item.value"
+              @mousedown.prevent
+              @click="patchAlign(item.value)"
+            >
+              <ApolloIcon :icon="item.icon" :size="16" />
+            </button>
+          </div>
+        </div>
+        <div class="inspector-row">
+          <div class="inspector-label">Vertical position</div>
+          <div class="format-buttons">
+            <button
+              v-for="item in verticalAlignChoices"
+              :key="'card-v-' + item.value"
+              type="button"
+              class="format-btn"
+              :class="{
+                active: propValue('verticalAlign', 'top') === item.value,
+              }"
+              :aria-label="item.label"
+              :aria-pressed="propValue('verticalAlign', 'top') === item.value"
+              @mousedown.prevent
+              @click="patchVerticalAlign(item.value)"
+            >
+              <span
+                class="align-mark"
+                :class="'align-mark--' + item.mark"
+                aria-hidden="true"
+              >
+                <span class="align-mark-bar" />
+                <span v-if="item.mark === 'stretch'" class="align-mark-bar" />
+              </span>
+            </button>
+          </div>
+        </div>
+        <div class="inspector-row">
+          <div class="inspector-label">Content</div>
+          <div class="format-buttons">
+            <button
+              v-for="item in contentAlignChoices"
+              :key="'card-c-' + item.value"
+              type="button"
+              class="format-btn"
+              :class="{
+                active: propValue('contentAlign', 'top') === item.value,
+              }"
+              :aria-label="item.label"
+              :aria-pressed="propValue('contentAlign', 'top') === item.value"
+              @mousedown.prevent
+              @click="patch({ contentAlign: item.value })"
+            >
+              <span
+                class="align-mark"
+                :class="'align-mark--' + item.mark"
+                aria-hidden="true"
+              >
+                <span class="align-mark-bar" />
+              </span>
+            </button>
+          </div>
+        </div>
+      </template>
+      <BBForm @submit.prevent @keydown.enter.prevent>
+        <BBFormItem v-if="isSectionBlock">
+          <label>Width (%)</label>
+          <ApolloInput
+            type="number"
+            :model-value="widthFieldValue"
+            style="width: 100%"
+            @update:model-value="onWidthDraft"
+            @change="commitWidth"
+            @blur="commitWidth"
+          />
+        </BBFormItem>
+        <BBFormItem v-if="isSectionBlock">
+          <label>Height (px)</label>
+          <ApolloInput
+            type="number"
+            :model-value="propValue('minHeight', 400)"
+            style="width: 100%"
+            @update:model-value="patch({ minHeight: Number($event) })"
+          />
+        </BBFormItem>
+        <BBFormItem class="color-field">
+          <label>Background</label>
+          <ApolloInputColor
+            size="small"
+            :model-value="propValue('backgroundColor', isSectionBlock ? '#d6ebec' : '#ffffff')"
+            @update:model-value="patch({ backgroundColor: $event })"
+            @change="commitColor({ backgroundColor: $event })"
+          />
+        </BBFormItem>
+        <BBFormItem v-if="isSectionBlock" class="image-field">
+          <label>Background image</label>
+          <div class="image-field-actions">
+            <ApolloInputFile
+              accept="image/*"
+              :hide-file-names="true"
+              :http-request="uploadSectionImage"
+            >
+              <ApolloButton native-type="button" size="sm" variant="secondary">Change Image</ApolloButton>
+            </ApolloInputFile>
+            <ApolloButton
+              v-if="propValue('backgroundImage', '')"
+              native-type="button"
+              size="sm"
+              variant="secondary"
+              @click="patch({ backgroundImage: '' })"
+            >
+              Remove
+            </ApolloButton>
+          </div>
+        </BBFormItem>
+        <BBFormItem v-if="isSectionBlock">
+          <label>Position</label>
+          <ApolloSelect
+            :model-value="propValue('backgroundPosition', 'center center')"
+            :choices="backgroundPositionChoices"
+            style="width: 100%"
+            @update:model-value="patch({ backgroundPosition: $event })"
+            @change="patch({ backgroundPosition: $event })"
+          />
+        </BBFormItem>
+        <template v-if="isCardBlock">
+          <BBFormItem>
+            <label>Width (%)</label>
+            <ApolloInput
+              type="number"
+              :model-value="widthFieldValue"
+              style="width: 100%"
+              @update:model-value="onWidthDraft"
+              @change="commitWidth"
+              @blur="commitWidth"
+            />
+          </BBFormItem>
+          <BBFormItem>
+            <label>Height (%)</label>
+            <ApolloInput
+              type="number"
+              :model-value="cardHeightFieldValue"
+              style="width: 100%"
+              @update:model-value="onCardHeight"
+            />
+          </BBFormItem>
+          <BBFormItem>
+            <label>Corner radius (px)</label>
+            <ApolloInput
+              type="number"
+              :model-value="propValue('borderRadius', 0)"
+              style="width: 100%"
+              @update:model-value="
+                patch({ borderRadius: Math.max(0, Number($event)) })
+              "
+            />
+          </BBFormItem>
+          <LandingPageSpacingFields :block="selectedCustomBlock" @update-props="patch" />
+        </template>
+        <ApolloButton
+          v-if="canRemoveLayoutBlock"
+          native-type="button"
+          variant="secondary"
+          size="sm"
+          @click="$emit('remove')"
+        >
+          Remove
+        </ApolloButton>
+      </BBForm>
+    </template>
+    <template v-else-if="selectedCustomBlock">
       <div class="inspector-header">
         <div class="inspector-heading">{{ selectedLabel }}</div>
         <button
@@ -33,15 +233,34 @@
           </button>
         </div>
       </div>
-      <BBForm @submit.prevent>
-        <BBFormItem v-if="selectedCustomBlock.type !== 'columns'">
-          <label>Align</label>
-          <ApolloSelect
-            :model-value="propValue('align', 'center')"
-            :choices="alignChoices"
+      <div v-if="selectedCustomBlock.type !== 'columns'" class="inspector-row">
+        <div class="inspector-label">Align</div>
+        <div class="format-buttons">
+          <button
+            v-for="item in alignChoices"
+            :key="'custom-a-' + item.value"
+            type="button"
+            class="format-btn"
+            :class="{ active: propValue('align', 'center') === item.value }"
+            :aria-label="item.label"
+            :aria-pressed="propValue('align', 'center') === item.value"
+            @mousedown.prevent
+            @click="patchAlign(item.value)"
+          >
+            <ApolloIcon :icon="item.icon" :size="16" />
+          </button>
+        </div>
+      </div>
+      <BBForm @submit.prevent @keydown.enter.prevent>
+        <BBFormItem v-if="showsContentWidth">
+          <label>Width (%)</label>
+          <ApolloInput
+            type="number"
+            :model-value="widthFieldValue"
             style="width: 100%"
-            @update:model-value="patch({ align: $event })"
-            @change="patch({ align: $event })"
+            @update:model-value="onWidthDraft"
+            @change="commitWidth"
+            @blur="commitWidth"
           />
         </BBFormItem>
         <p
@@ -96,7 +315,7 @@
             @update:model-value="patch({ fontSize: Number($event) })"
           />
         </BBFormItem>
-        <BBFormItem v-if="showsTypography" class="color-field">
+        <BBFormItem v-if="showsTypography && selectedCustomBlock.type !== 'button'" class="color-field">
           <label>Colour</label>
           <ApolloInputColor
             size="small"
@@ -120,17 +339,8 @@
             accept="image/*"
             :http-request="uploadSelectedImage"
           >
-            <ApolloButton size="sm" variant="secondary">Change Image</ApolloButton>
+            <ApolloButton native-type="button" size="sm" variant="secondary">Change Image</ApolloButton>
           </ApolloInputFile>
-        </BBFormItem>
-        <BBFormItem v-if="selectedCustomBlock.type === 'image'">
-          <label>Width (%)</label>
-          <ApolloInput
-            type="number"
-            :model-value="propValue('width', 100)"
-            style="width: 100%"
-            @update:model-value="patch({ width: Number($event) })"
-          />
         </BBFormItem>
         <BBFormItem v-if="selectedCustomBlock.type === 'image'">
           <label>Alt text</label>
@@ -189,7 +399,7 @@
           :block="selectedCustomBlock"
           @update-props="patch"
         />
-        <ApolloButton variant="secondary" size="sm" @click="$emit('remove')">
+        <ApolloButton native-type="button" variant="secondary" size="sm" @click="$emit('remove')">
           Remove
         </ApolloButton>
       </BBForm>
@@ -207,7 +417,7 @@
         </button>
       </div>
       <p v-if="selectedSystemBlock.type === 'system.checkoutPackage'" class="inspector-help">
-        Click Buy now, email, or phone on the page to edit.
+        Width is a percent of the card. Click Buy now, email, or phone on the page to edit.
       </p>
       <p v-else-if="isSystemCopyBlock" class="inspector-help">
         Click this text on the page to edit. You can still change typography
@@ -231,15 +441,34 @@
           </button>
         </div>
       </div>
-      <BBForm @submit.prevent>
-        <BBFormItem v-if="showsSystemAlign">
-          <label>Align</label>
-          <ApolloSelect
-            :model-value="propValue('align', 'center')"
-            :choices="alignChoices"
+      <div v-if="showsSystemAlign" class="inspector-row">
+        <div class="inspector-label">{{ isCheckoutPackage ? 'Button Align' : 'Align' }}</div>
+        <div class="format-buttons">
+          <button
+            v-for="item in alignChoices"
+            :key="'sys-a-' + item.value"
+            type="button"
+            class="format-btn"
+            :class="{ active: propValue('align', 'center') === item.value }"
+            :aria-label="item.label"
+            :aria-pressed="propValue('align', 'center') === item.value"
+            @mousedown.prevent
+            @click="patchAlign(item.value)"
+          >
+            <ApolloIcon :icon="item.icon" :size="16" />
+          </button>
+        </div>
+      </div>
+      <BBForm @submit.prevent @keydown.enter.prevent>
+        <BBFormItem v-if="showsContentWidth">
+          <label>Width (%)</label>
+          <ApolloInput
+            type="number"
+            :model-value="widthFieldValue"
             style="width: 100%"
-            @update:model-value="patch({ align: $event })"
-            @change="patch({ align: $event })"
+            @update:model-value="onWidthDraft"
+            @change="commitWidth"
+            @blur="commitWidth"
           />
         </BBFormItem>
         <BBFormItem v-if="isCheckoutPackage" class="color-field">
@@ -264,7 +493,7 @@
           <label>Colour</label>
           <ApolloInputColor
             size="small"
-            :model-value="propValue('color', '#00152A')"
+            :model-value="propValue('color', isCheckoutPackage ? '#FFFFFF' : '#00152A')"
             @update:model-value="patch({ color: $event })"
             @change="commitColor({ color: $event })"
           />
@@ -291,7 +520,11 @@
   </div>
 </template>
 <script>
-import { isCustomBlockType } from '@/utils/landingPageLayout';
+import {
+  isCustomBlockType,
+  clampCardWidthPercent,
+  clampSectionWidthPercent,
+} from '@/utils/landingPageLayout';
 import LandingPageFontSelect from '@/components/CheckoutFlows/LandingPageFontSelect.vue';
 import LandingPageSpacingFields from '@/components/CheckoutFlows/LandingPageSpacingFields.vue';
 
@@ -314,6 +547,10 @@ export default {
       type: Object,
       default: () => ({}),
     },
+    pairedSection: {
+      type: Boolean,
+      default: false,
+    },
     activeFormats: {
       type: Object,
       default: () => ({
@@ -322,6 +559,16 @@ export default {
         underline: false,
         strikeThrough: false,
       }),
+    },
+  },
+  data() {
+    return {
+      widthDraft: null,
+    };
+  },
+  watch: {
+    'selectedBlock.id'() {
+      this.widthDraft = null;
     },
   },
   computed: {
@@ -348,6 +595,8 @@ export default {
         button: 'Button',
         columns: 'Columns',
         divider: 'Divider',
+        card: 'Card',
+        section: 'Section',
         'system.title': 'Title',
         'system.description': 'Body',
         'system.price': 'Price',
@@ -366,20 +615,37 @@ export default {
       return type === 'system.title' || type === 'system.description';
     },
     showsSystemAlign() {
-      return this.selectedSystemBlock && !this.isCheckoutPackage;
+      return Boolean(this.selectedSystemBlock);
+    },
+    showsContentWidth() {
+      const type =
+        this.selectedCustomBlock?.type || this.selectedSystemBlock?.type;
+      return (
+        type === 'heading' ||
+        type === 'text' ||
+        type === 'image' ||
+        type === 'button' ||
+        type === 'system.title' ||
+        type === 'system.description' ||
+        type === 'system.price' ||
+        type === 'system.remaining' ||
+        type === 'system.checkoutPackage'
+      );
     },
     showsSystemTypography() {
       const type = this.selectedSystemBlock?.type;
       return (
         type === 'system.title' ||
         type === 'system.description' ||
-        type === 'system.price'
+        type === 'system.price' ||
+        type === 'system.checkoutPackage'
       );
     },
     systemFontSize() {
       const type = this.selectedSystemBlock?.type;
       if (type === 'system.title') return 18;
       if (type === 'system.price') return 20;
+      if (type === 'system.checkoutPackage') return 16;
       return 16;
     },
     showsText() {
@@ -388,7 +654,44 @@ export default {
     },
     showsTypography() {
       const type = this.selectedCustomBlock?.type;
-      return type === 'heading' || type === 'text';
+      return type === 'heading' || type === 'text' || type === 'button';
+    },
+    isCardBlock() {
+      return this.selectedCustomBlock?.type === 'card';
+    },
+    isSectionBlock() {
+      return this.selectedCustomBlock?.type === 'section';
+    },
+    isLayoutBlock() {
+      return this.isCardBlock || this.isSectionBlock;
+    },
+    widthFieldValue() {
+      if (this.widthDraft != null) {
+        return this.widthDraft;
+      }
+      return this.propValue('width', 100);
+    },
+    cardHeightFieldValue() {
+      const raw = this.propValue('minHeight', 0);
+      if (this.propValue('verticalAlign', 'top') === 'stretch') {
+        const parsed = Number(raw);
+        if (!Number.isFinite(parsed) || parsed <= 0) {
+          return 100;
+        }
+      }
+      return raw;
+    },
+    canRemoveLayoutBlock() {
+      return this.isLayoutBlock;
+    },
+    backgroundPositionChoices() {
+      return [
+        { label: 'Center', value: 'center center' },
+        { label: 'Left', value: 'left center' },
+        { label: 'Right', value: 'right center' },
+        { label: 'Top', value: 'center top' },
+        { label: 'Bottom', value: 'center bottom' },
+      ];
     },
     showsFormatBar() {
       return (
@@ -420,9 +723,24 @@ export default {
     },
     alignChoices() {
       return [
-        { label: 'Left', value: 'left' },
-        { label: 'Center', value: 'center' },
-        { label: 'Right', value: 'right' },
+        { label: 'Left', value: 'left', icon: 'text-align-left-2' },
+        { label: 'Center', value: 'center', icon: 'text-align-center-2' },
+        { label: 'Right', value: 'right', icon: 'text-align-right-2' },
+      ];
+    },
+    verticalAlignChoices() {
+      return [
+        { label: 'Top', value: 'top', mark: 'top' },
+        { label: 'Middle', value: 'middle', mark: 'middle' },
+        { label: 'Bottom', value: 'bottom', mark: 'bottom' },
+        { label: 'Stretch', value: 'stretch', mark: 'stretch' },
+      ];
+    },
+    contentAlignChoices() {
+      return [
+        { label: 'Top', value: 'top', mark: 'top' },
+        { label: 'Center', value: 'center', mark: 'middle' },
+        { label: 'Bottom', value: 'bottom', mark: 'bottom' },
       ];
     },
     columnCountChoices() {
@@ -452,6 +770,56 @@ export default {
     patch(props) {
       this.$emit('update-props', props);
     },
+    patchAlign(align) {
+      this.patch({ align, originLeft: null });
+    },
+    patchVerticalAlign(verticalAlign) {
+      if (verticalAlign === 'stretch') {
+        this.patch({ verticalAlign, minHeight: 100 });
+        return;
+      }
+      this.patch({ verticalAlign });
+    },
+    onCardHeight(raw) {
+      const minHeight = Math.min(100, Math.max(0, Number(raw)));
+      const props = { minHeight };
+      if (
+        this.propValue('verticalAlign', 'top') === 'stretch' &&
+        minHeight < 100
+      ) {
+        props.verticalAlign = 'top';
+      }
+      this.patch(props);
+    },
+    clampedWidthValue(raw) {
+      if (this.isCardBlock) {
+        return clampCardWidthPercent(raw);
+      }
+      if (this.isSectionBlock) {
+        return clampSectionWidthPercent(raw, this.pairedSection);
+      }
+      const parsed = Number(raw);
+      return Number.isFinite(parsed) ? Math.min(100, Math.max(1, parsed)) : 1;
+    },
+    onWidthDraft(raw) {
+      this.widthDraft = raw;
+      if (raw === '' || raw == null) {
+        return;
+      }
+      const parsed = Number(raw);
+      if (!Number.isFinite(parsed)) {
+        return;
+      }
+      this.patch({ width: this.clampedWidthValue(raw) });
+    },
+    commitWidth() {
+      if (this.widthDraft == null) {
+        return;
+      }
+      const raw = this.widthDraft;
+      this.widthDraft = null;
+      this.patch({ width: this.clampedWidthValue(raw) });
+    },
     commitColor(props) {
       this.patch(props);
       this.$emit('end-history-gesture');
@@ -468,6 +836,22 @@ export default {
     },
     uploadSelectedImage(payload) {
       this.$emit('upload-image', payload);
+    },
+    uploadSectionImage(payload) {
+      this.$emit('upload-image', { ...payload, prop: 'backgroundImage' });
+    },
+    onInspectorEnter(event) {
+      const tag = event?.target?.tagName;
+      if (tag === 'TEXTAREA' || tag === 'BUTTON') {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      this.commitWidth();
+      const active = document.activeElement;
+      if (active && typeof active.blur === 'function' && active !== document.body) {
+        active.blur();
+      }
     },
   },
 };
@@ -615,6 +999,9 @@ export default {
 }
 
 .format-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 1.75rem;
   height: 1.75rem;
   border: 1px solid #d9e7f0;
@@ -633,5 +1020,36 @@ export default {
   border-color: #1589c2;
   background: #e8f4fa;
   color: #0b6a99;
+}
+
+.align-mark {
+  display: flex;
+  flex-direction: column;
+  width: 0.7rem;
+  height: calc(100% - 4px);
+  pointer-events: none;
+}
+
+.align-mark-bar {
+  display: block;
+  height: 1px;
+  width: 100%;
+  background: currentColor;
+}
+
+.align-mark--top {
+  justify-content: flex-start;
+}
+
+.align-mark--middle {
+  justify-content: center;
+}
+
+.align-mark--bottom {
+  justify-content: flex-end;
+}
+
+.align-mark--stretch {
+  justify-content: space-between;
 }
 </style>

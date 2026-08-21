@@ -1,7 +1,69 @@
 import { shallowMount } from '@vue/test-utils';
 import LandingPageDesignCanvas from '@/components/CheckoutFlows/LandingPageDesignCanvas.vue';
 import { createDefaultMocks } from 'tests/test-helpers';
-import { createDefaultLayout } from '@/utils/landingPageLayout';
+import { createDefaultLayout, createCustomBlock, CUSTOM_BUTTON, CUSTOM_CARD, CUSTOM_IMAGE, CUSTOM_SECTION, PAGE_SECTION_ID, findCheckoutCard, insertPageSectionInNewRow } from '@/utils/landingPageLayout';
+
+function stubCardSplitRects(wrapper, options = {}) {
+  const startY = options.startY ?? 100;
+  const unpinnedHeight = options.unpinnedHeight ?? 20;
+  const pinTop = options.pinTop ?? 420;
+  const cardBottom = options.cardBottom ?? 500;
+  const cardEl = wrapper.find('[data-card-id]').element;
+  cardEl.getBoundingClientRect = () => ({
+    top: startY,
+    bottom: cardBottom,
+    left: 100,
+    right: 500,
+    width: 400,
+    height: cardBottom - startY,
+  });
+  wrapper.vm.cardAtPoint = () => cardEl;
+  wrapper
+    .findAll('.canvas-row:not(.canvas-row--pin-end) [data-block-id]')
+    .forEach((shell, index) => {
+      const top = startY + index * unpinnedHeight;
+      shell.element.getBoundingClientRect = () => ({
+        top,
+        bottom: top + unpinnedHeight,
+        left: 120,
+        right: 480,
+        width: 360,
+        height: unpinnedHeight,
+      });
+    });
+  wrapper.findAll('.canvas-row--pin-end [data-block-id]').forEach((shell, index) => {
+    const top = pinTop + index * 40;
+    shell.element.getBoundingClientRect = () => ({
+      top,
+      bottom: top + 40,
+      left: 120,
+      right: 480,
+      width: 360,
+      height: 40,
+    });
+  });
+  const pinStart = wrapper.find('.canvas-row--pin-end-start');
+  if (pinStart.exists()) {
+    pinStart.element.getBoundingClientRect = () => ({
+      top: pinTop,
+      bottom: cardBottom,
+      left: 100,
+      right: 500,
+      width: 400,
+      height: cardBottom - pinTop,
+    });
+  }
+}
+
+function insertCheckoutChild(layout, block, index = 1) {
+  const card = findCheckoutCard(layout);
+  card.children.splice(index, 0, block);
+  return layout;
+}
+
+function checkoutChild(layout, index = 0) {
+  return findCheckoutCard(layout).children[index];
+}
 
 const checkoutflow = {
   settings: {
@@ -43,6 +105,9 @@ describe('LandingPageDesignCanvas.vue', () => {
     expect(wrapper.find('.name.editable-copy').exists()).toBe(true);
     expect(wrapper.find('.pricing.locked-copy').exists()).toBe(true);
     expect(wrapper.find('.pricing.locked-copy').text()).toMatch(/\$25/);
+    expect(
+      wrapper.find('.block-shell--checkout .checkout-package').exists()
+    ).toBe(true);
   });
 
   it('shows $XXX when the package has no numeric price', () => {
@@ -121,6 +186,35 @@ describe('LandingPageDesignCanvas.vue', () => {
     });
     expect(wrapper.find('.canvas-header').exists()).toBe(true);
     expect(wrapper.find('.canvas-header img').exists()).toBe(false);
+    expect(wrapper.find('.design-canvas').element.style.backgroundColor).toBe('');
+  });
+
+  it('gives sections a default min height instead of filling the canvas', () => {
+    const wrapper = mountCanvas();
+    const section = wrapper.vm.layout.blocks[0];
+    const style = wrapper.vm.pageItemStyle(section);
+    expect(style.display).toBe('flex');
+    expect(style.flexDirection).toBe('row');
+    expect(style.flexWrap).toBe('wrap');
+    expect(style.minHeight).toBe('400px');
+    expect(style.alignSelf).toBe('stretch');
+  });
+
+  it('keeps stacked full-width sections at their own height', () => {
+    const layout = createDefaultLayout();
+    layout.blocks.push({
+      id: 'sec-below',
+      type: 'section',
+      props: { width: 100, minHeight: 400 },
+      children: [],
+    });
+    const wrapper = mountCanvas({ layout });
+    expect(wrapper.vm.pageRows).toHaveLength(2);
+    wrapper.vm.pageRows.forEach((row) => {
+      expect(row).toHaveLength(1);
+      expect(wrapper.vm.pageItemStyle(row[0]).minHeight).toBe('400px');
+    });
+    expect(wrapper.find('.page-row').exists()).toBe(true);
   });
 
   it('applies the page font to existing components', () => {
@@ -129,7 +223,7 @@ describe('LandingPageDesignCanvas.vue', () => {
     });
     expect(wrapper.vm.pageFontLabel).toBe('Open Sans');
     expect(wrapper.vm.pageFontCss).toContain('Open Sans');
-    expect(wrapper.vm.textStyle(wrapper.vm.layout.blocks[0], { fontSize: 18 }).fontFamily).toContain(
+    expect(wrapper.vm.textStyle(checkoutChild(wrapper.vm.layout), { fontSize: 18 }).fontFamily).toContain(
       'Open Sans'
     );
   });
@@ -141,7 +235,7 @@ describe('LandingPageDesignCanvas.vue', () => {
     });
     expect(wrapper.vm.pageFontLabel).toBe('Roboto');
     expect(
-      wrapper.vm.textStyle(wrapper.vm.layout.blocks[0], { fontSize: 18 }).fontFamily
+      wrapper.vm.textStyle(checkoutChild(wrapper.vm.layout), { fontSize: 18 }).fontFamily
     ).toContain('Roboto');
   });
 
@@ -154,8 +248,8 @@ describe('LandingPageDesignCanvas.vue', () => {
       previewBlockId: 'sys-title',
     });
     expect(wrapper.vm.pageFontLabel).toBe('Avenir');
-    expect(wrapper.vm.resolvedFontFamily(layout.blocks[0])).toBe('Roboto');
-    expect(wrapper.vm.resolvedFontFamily(layout.blocks[1])).toBe('Avenir');
+    expect(wrapper.vm.resolvedFontFamily(checkoutChild(layout, 0))).toBe('Roboto');
+    expect(wrapper.vm.resolvedFontFamily(checkoutChild(layout, 1))).toBe('Avenir');
   });
 
   it('emits select when a system block is clicked', async () => {
@@ -191,7 +285,7 @@ describe('LandingPageDesignCanvas.vue', () => {
 
   it('emits update-text after a heading is edited inline', async () => {
     const layout = createDefaultLayout();
-    layout.blocks.splice(1, 0, {
+    insertCheckoutChild(layout, {
       id: 'b-h',
       type: 'heading',
       locked: false,
@@ -212,7 +306,7 @@ describe('LandingPageDesignCanvas.vue', () => {
 
   it('keeps bold markup when a heading is committed', async () => {
     const layout = createDefaultLayout();
-    layout.blocks.splice(1, 0, {
+    insertCheckoutChild(layout, {
       id: 'b-h',
       type: 'heading',
       locked: false,
@@ -232,7 +326,7 @@ describe('LandingPageDesignCanvas.vue', () => {
 
   it('emits remove-block when an empty heading is committed', async () => {
     const layout = createDefaultLayout();
-    layout.blocks.splice(1, 0, {
+    insertCheckoutChild(layout, {
       id: 'b-h',
       type: 'heading',
       locked: false,
@@ -250,7 +344,7 @@ describe('LandingPageDesignCanvas.vue', () => {
 
   it('does not remove a heading that still has default copy', async () => {
     const layout = createDefaultLayout();
-    layout.blocks.splice(1, 0, {
+    insertCheckoutChild(layout, {
       id: 'b-h',
       type: 'heading',
       locked: false,
@@ -271,7 +365,7 @@ describe('LandingPageDesignCanvas.vue', () => {
 
   it('uses a text cursor on editable copy', () => {
     const layout = createDefaultLayout();
-    layout.blocks.splice(1, 0, {
+    insertCheckoutChild(layout, {
       id: 'b-h',
       type: 'heading',
       locked: false,
@@ -283,20 +377,28 @@ describe('LandingPageDesignCanvas.vue', () => {
 
   it('centers blocks by default', () => {
     const wrapper = mountCanvas();
-    expect(wrapper.vm.blockAlign(wrapper.vm.layout.blocks[0])).toBe('center');
-    expect(wrapper.vm.alignStyle(wrapper.vm.layout.blocks[0])).toEqual(
+    expect(wrapper.vm.blockAlign(checkoutChild(wrapper.vm.layout))).toBe('center');
+    expect(wrapper.vm.alignStyle(checkoutChild(wrapper.vm.layout))).toEqual(
       expect.objectContaining({
         textAlign: 'center',
-        marginBottom: '8px',
+        marginBottom: '0px',
       })
     );
-    expect(wrapper.vm.alignStyle(wrapper.vm.layout.blocks[0]).paddingTop).toBeUndefined();
+    expect(wrapper.vm.alignStyle(checkoutChild(wrapper.vm.layout)).paddingTop).toBeUndefined();
+    expect(wrapper.vm.alignStyle(checkoutChild(wrapper.vm.layout))).toEqual(
+      expect.objectContaining({
+        width: '100%',
+        maxWidth: '100%',
+        marginLeft: 'auto',
+        marginRight: 'auto',
+      })
+    );
   });
 
   it('applies custom margin on the row and padding inside a button', () => {
     const wrapper = mountCanvas();
     const title = {
-      ...wrapper.vm.layout.blocks[0],
+      ...checkoutChild(wrapper.vm.layout),
       props: { align: 'center', marginBottom: 32, paddingLeft: 12 },
     };
     expect(wrapper.vm.alignStyle(title)).toEqual(
@@ -317,15 +419,30 @@ describe('LandingPageDesignCanvas.vue', () => {
         paddingLeft: '40px',
         paddingRight: '20px',
         paddingBottom: '12px',
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        fontSize: '16px',
       })
     );
-    const checkout = wrapper.vm.layout.blocks.find(
+    expect(wrapper.vm.alignStyle(button)).toEqual(
+      expect.objectContaining({
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'stretch',
+      })
+    );
+    const checkout = findCheckoutCard(wrapper.vm.layout).children.find(
       (block) => block.type === 'system.checkoutPackage'
     );
     expect(wrapper.vm.checkoutButtonStyle(checkout)).toEqual(
       expect.objectContaining({
+        width: '100%',
         paddingTop: '12px',
         paddingRight: '20px',
+        fontSize: '16px',
+        color: '#FFFFFF',
+        fontWeight: 600,
       })
     );
     expect(wrapper.vm.alignStyle(checkout).paddingTop).toBeUndefined();
@@ -333,7 +450,7 @@ describe('LandingPageDesignCanvas.vue', () => {
 
   it('renders a 2-column grid that can open a column drop gap', async () => {
     const layout = createDefaultLayout();
-    layout.blocks.splice(1, 0, {
+    insertCheckoutChild(layout, {
       id: 'b-cols',
       type: 'columns',
       locked: false,
@@ -350,7 +467,7 @@ describe('LandingPageDesignCanvas.vue', () => {
     expect(wrapper.find('.columns-grid').exists()).toBe(true);
     expect(wrapper.findAll('.column-cell')).toHaveLength(2);
     expect(wrapper.findAll('.column-divider')).toHaveLength(1);
-    expect(wrapper.vm.columnsGridStyle(wrapper.vm.layout.blocks[1])).toEqual(
+    expect(wrapper.vm.columnsGridStyle(checkoutChild(wrapper.vm.layout, 1))).toEqual(
       expect.objectContaining({
         gridTemplateColumns: '1fr auto 1fr',
       })
@@ -366,7 +483,7 @@ describe('LandingPageDesignCanvas.vue', () => {
 
   it('emits move when a default title is dropped into a column', () => {
     const layout = createDefaultLayout();
-    layout.blocks.splice(1, 0, {
+    insertCheckoutChild(layout, {
       id: 'b-cols',
       type: 'columns',
       locked: false,
@@ -450,6 +567,7 @@ describe('LandingPageDesignCanvas.vue', () => {
     expect(wrapper.emitted('move')[0][0]).toEqual({
       id: 'sys-title',
       afterId: 'sys-remaining',
+      parentId: 'sys-checkout-card',
     });
   });
 
@@ -463,12 +581,13 @@ describe('LandingPageDesignCanvas.vue', () => {
     expect(wrapper.emitted('move')[0][0]).toEqual({
       id: 'sys-title',
       afterId: 'sys-remaining',
+      parentId: 'sys-checkout-card',
     });
   });
 
   it('saves inline text when Escape is pressed', async () => {
     const layout = createDefaultLayout();
-    layout.blocks.splice(1, 0, {
+    insertCheckoutChild(layout, {
       id: 'b-h',
       type: 'heading',
       locked: false,
@@ -497,7 +616,7 @@ describe('LandingPageDesignCanvas.vue', () => {
 
   it('does not delete a custom component when it is dropped off the form', async () => {
     const layout = createDefaultLayout();
-    layout.blocks.splice(1, 0, {
+    insertCheckoutChild(layout, {
       id: 'b-img',
       type: 'image',
       locked: false,
@@ -513,7 +632,7 @@ describe('LandingPageDesignCanvas.vue', () => {
 
   it('does not delete a custom component released over the form', async () => {
     const layout = createDefaultLayout();
-    layout.blocks.splice(1, 0, {
+    insertCheckoutChild(layout, {
       id: 'b-text',
       type: 'text',
       locked: false,
@@ -538,7 +657,7 @@ describe('LandingPageDesignCanvas.vue', () => {
 
   it('keeps a custom component dropped within 50px of the form', async () => {
     const layout = createDefaultLayout();
-    layout.blocks.splice(1, 0, {
+    insertCheckoutChild(layout, {
       id: 'b-text',
       type: 'text',
       locked: false,
@@ -562,7 +681,7 @@ describe('LandingPageDesignCanvas.vue', () => {
 
   it('places a custom component dropped in the side padding onto the form', () => {
     const layout = createDefaultLayout();
-    layout.blocks.splice(1, 0, {
+    insertCheckoutChild(layout, {
       id: 'b-text',
       type: 'text',
       locked: false,
@@ -589,7 +708,7 @@ describe('LandingPageDesignCanvas.vue', () => {
 
   it('does not delete a custom component dropped more than 50px from the form', async () => {
     const layout = createDefaultLayout();
-    layout.blocks.splice(1, 0, {
+    insertCheckoutChild(layout, {
       id: 'b-text',
       type: 'text',
       locked: false,
@@ -613,7 +732,7 @@ describe('LandingPageDesignCanvas.vue', () => {
 
   it('does not delete a custom component dropped on the page background', () => {
     const layout = createDefaultLayout();
-    layout.blocks.splice(1, 0, {
+    insertCheckoutChild(layout, {
       id: 'b-text',
       type: 'text',
       locked: false,
@@ -638,14 +757,16 @@ describe('LandingPageDesignCanvas.vue', () => {
 
   it('emits remove-block when the component x button is clicked', async () => {
     const layout = createDefaultLayout();
-    layout.blocks.splice(1, 0, {
+    insertCheckoutChild(layout, {
       id: 'b-text',
       type: 'text',
       locked: false,
       props: { text: 'Hello' },
     });
     const wrapper = mountCanvas({ layout, selectedBlockId: 'b-text' });
-    await wrapper.find('.block-remove').trigger('click');
+    const remove = wrapper.find('.block-remove');
+    await remove.trigger('pointerdown');
+    await remove.trigger('click');
     expect(wrapper.emitted('remove-block')[0][0]).toBe('b-text');
   });
 
@@ -662,7 +783,7 @@ describe('LandingPageDesignCanvas.vue', () => {
 
   it('removes a selected custom component with Backspace or Delete', () => {
     const layout = createDefaultLayout();
-    layout.blocks.splice(1, 0, {
+    insertCheckoutChild(layout, {
       id: 'b-img',
       type: 'image',
       locked: false,
@@ -681,7 +802,7 @@ describe('LandingPageDesignCanvas.vue', () => {
 
   it('does not remove a heading or text block while typing in it', () => {
     const layout = createDefaultLayout();
-    layout.blocks.splice(1, 0, {
+    insertCheckoutChild(layout, {
       id: 'b-h',
       type: 'heading',
       locked: false,
@@ -695,7 +816,7 @@ describe('LandingPageDesignCanvas.vue', () => {
 
   it('removes a selected heading when it is not being edited', () => {
     const layout = createDefaultLayout();
-    layout.blocks.splice(1, 0, {
+    insertCheckoutChild(layout, {
       id: 'b-h',
       type: 'heading',
       locked: false,
@@ -706,9 +827,15 @@ describe('LandingPageDesignCanvas.vue', () => {
     expect(wrapper.emitted('remove-block')[0][0]).toBe('b-h');
   });
 
+  it('does not remove a selected card when Enter is pressed', () => {
+    const wrapper = mountCanvas({ selectedBlockId: 'sys-checkout-card' });
+    wrapper.vm.onDeleteShortcut(deleteKeyEvent('Enter'));
+    expect(wrapper.emitted('remove-block')).toBeFalsy();
+  });
+
   it('does not remove a component while a form field is focused', () => {
     const layout = createDefaultLayout();
-    layout.blocks.splice(1, 0, {
+    insertCheckoutChild(layout, {
       id: 'b-img',
       type: 'image',
       locked: false,
@@ -728,7 +855,7 @@ describe('LandingPageDesignCanvas.vue', () => {
 
   it('only shows the remove button on the selected component', () => {
     const layout = createDefaultLayout();
-    layout.blocks.splice(1, 0, {
+    insertCheckoutChild(layout, {
       id: 'b-text',
       type: 'text',
       locked: false,
@@ -741,6 +868,16 @@ describe('LandingPageDesignCanvas.vue', () => {
   it('does not show a remove button on original form fields', () => {
     const wrapper = mountCanvas();
     expect(wrapper.find('.block-remove').exists()).toBe(false);
+  });
+
+  it('shows a remove button on the selected checkout card', () => {
+    const wrapper = mountCanvas({ selectedBlockId: 'sys-checkout-card' });
+    expect(wrapper.find('.canvas-card .block-remove').exists()).toBe(true);
+  });
+
+  it('emits remove-block for the selected page section', () => {
+    const wrapper = mountCanvas({ selectedBlockId: 'sys-page-section' });
+    expect(wrapper.find('.page-item-remove').exists()).toBe(true);
   });
 
   it('deselects when the page background is clicked', () => {
@@ -761,7 +898,7 @@ describe('LandingPageDesignCanvas.vue', () => {
 
   it('treats a drop on the column divider as a drop into the nearest column', () => {
     const layout = createDefaultLayout();
-    layout.blocks.splice(1, 0, {
+    insertCheckoutChild(layout, {
       id: 'b-cols',
       type: 'columns',
       locked: false,
@@ -848,7 +985,7 @@ describe('LandingPageDesignCanvas.vue', () => {
 
   it('does not reselect custom button text when space is pressed while editing', async () => {
     const layout = createDefaultLayout();
-    layout.blocks.splice(1, 0, {
+    insertCheckoutChild(layout, {
       id: 'b-btn',
       type: 'button',
       locked: false,
@@ -905,7 +1042,7 @@ describe('LandingPageDesignCanvas.vue', () => {
       clientY: 640,
       target: { closest: () => null },
     });
-    expect(wrapper.vm.activeAfterId).toBe(wrapper.vm.trailingGapId);
+    expect(wrapper.vm.activeAfterId).toBe('sys-remaining');
     await wrapper.vm.$nextTick();
     expect(wrapper.find('.insert-ghost').text()).toContain('Heading');
   });
@@ -919,7 +1056,7 @@ describe('LandingPageDesignCanvas.vue', () => {
 
   it('uses the dragged block copy as the pointer label', () => {
     const layout = createDefaultLayout();
-    layout.blocks.splice(1, 0, {
+    insertCheckoutChild(layout, {
       id: 'b-h',
       type: 'heading',
       locked: false,
@@ -933,7 +1070,7 @@ describe('LandingPageDesignCanvas.vue', () => {
 
   it('strips html tags from the dragged block pointer label', () => {
     const layout = createDefaultLayout();
-    layout.blocks.splice(1, 0, {
+    insertCheckoutChild(layout, {
       id: 'b-h',
       type: 'heading',
       locked: false,
@@ -946,7 +1083,7 @@ describe('LandingPageDesignCanvas.vue', () => {
 
   it('highlights bold from stored html when a heading is selected', () => {
     const layout = createDefaultLayout();
-    layout.blocks.splice(1, 0, {
+    insertCheckoutChild(layout, {
       id: 'b-h',
       type: 'heading',
       locked: false,
@@ -969,8 +1106,749 @@ describe('LandingPageDesignCanvas.vue', () => {
     });
   });
 
+  it('places a palette card from dataTransfer after the drag type is cleared', () => {
+    const wrapper = mountCanvas();
+    wrapper.vm.onCanvasDropEvent({
+      clientX: 400,
+      clientY: 250,
+      dataTransfer: { getData: () => 'card' },
+    });
+    expect(wrapper.emitted('drop')[0][0]).toMatchObject({
+      type: 'card',
+    });
+  });
+
+  it('places an armed card when an inner gap is clicked', () => {
+    const wrapper = mountCanvas({ armedType: 'card' });
+    wrapper.vm.onDropZoneClick('sys-title', 'sys-checkout-card', {
+      clientX: 400,
+      clientY: 250,
+    });
+    expect(wrapper.emitted('drop')[0][0].type).toBe('card');
+  });
+
   it('labels a new palette drag with the component name', () => {
     const wrapper = mountCanvas({ draggingType: 'button' });
     expect(wrapper.vm.dragPreviewLabel).toBe('Button');
+  });
+
+  it('starts an inner block drag instead of the wrapping card', () => {
+    const wrapper = mountCanvas();
+    const event = {
+      preventDefault: jest.fn(),
+      dataTransfer: {
+        effectAllowed: '',
+        setData: jest.fn(),
+        setDragImage: jest.fn(),
+      },
+    };
+    wrapper.vm.onBlockDragStart(event, checkoutChild(wrapper.vm.layout, 0));
+    expect(wrapper.vm.draggingBlockId).toBe('sys-title');
+    expect(event.dataTransfer.setData).toHaveBeenCalledWith(
+      'text/plain',
+      'sys-title'
+    );
+  });
+
+  it('uses copy dropEffect for palette drags so the cursor is not blocked', () => {
+    const wrapper = mountCanvas({ draggingType: 'heading' });
+    const dataTransfer = { effectAllowed: 'copy', dropEffect: 'none' };
+    wrapper.vm.setDropEffect({ dataTransfer });
+    expect(dataTransfer.dropEffect).toBe('copy');
+    dataTransfer.effectAllowed = 'copyMove';
+    dataTransfer.dropEffect = 'none';
+    wrapper.vm.setDropEffect({ dataTransfer });
+    expect(dataTransfer.dropEffect).toBe('copy');
+  });
+
+  it('keeps a card drop inside a section instead of creating a page row', () => {
+    const wrapper = mountCanvas({ armedType: 'card' });
+    const item = wrapper.find('[data-page-block-id]').element;
+    item.getBoundingClientRect = () => ({
+      top: 100,
+      bottom: 400,
+      left: 100,
+      right: 700,
+      width: 600,
+      height: 300,
+    });
+    wrapper.vm.pageItemAtPoint = () => item;
+    wrapper.vm.cardAtPoint = () => null;
+    const target = wrapper.vm.resolveDropTarget(120, 250, 'card');
+    expect(target.parentId).toBe('sys-page-section');
+    expect(target.side).toBe('after');
+    expect(target.neighborId).toBeTruthy();
+  });
+
+  it('treats the top of a card as stack-above, including the left edge', () => {
+    const wrapper = mountCanvas({ armedType: 'card' });
+    const rect = {
+      top: 100,
+      bottom: 500,
+      left: 100,
+      right: 500,
+      width: 400,
+      height: 400,
+    };
+    expect(wrapper.vm.cardDropSide(rect, 120, 140)).toBe('before');
+    expect(wrapper.vm.cardDropSide(rect, 480, 140)).toBe('before');
+    expect(wrapper.vm.cardDropSide(rect, 120, 480)).toBe('after');
+    expect(wrapper.vm.cardDropSide(rect, 300, 300)).toBe('after');
+    expect(wrapper.vm.cardDropSide(rect, 120, 300)).toBe('left');
+    expect(wrapper.vm.cardDropSide(rect, 480, 300)).toBe('right');
+  });
+
+  it('stacks a card above when hovering the top of another card', () => {
+    const wrapper = mountCanvas({ armedType: 'card' });
+    const cardEl = wrapper.find('[data-card-id]').element;
+    cardEl.getBoundingClientRect = () => ({
+      top: 100,
+      bottom: 500,
+      left: 100,
+      right: 500,
+      width: 400,
+      height: 400,
+    });
+    wrapper.vm.cardAtPoint = () => cardEl;
+    const target = wrapper.vm.resolveDropTarget(120, 140, 'card');
+    expect(target.side).toBe('before');
+    expect(target.parentId).toBe('sys-page-section');
+    expect(target.neighborId).toBe('sys-checkout-card');
+  });
+
+  it('stacks a card below when hovering the middle of another card', () => {
+    const wrapper = mountCanvas({ armedType: 'card' });
+    const cardEl = wrapper.find('[data-card-id]').element;
+    cardEl.getBoundingClientRect = () => ({
+      top: 100,
+      bottom: 500,
+      left: 100,
+      right: 500,
+      width: 400,
+      height: 400,
+    });
+    wrapper.vm.cardAtPoint = () => cardEl;
+    const target = wrapper.vm.resolveDropTarget(300, 300, 'card');
+    expect(target.side).toBe('after');
+    expect(target.parentId).toBe('sys-page-section');
+    expect(target.neighborId).toBe('sys-checkout-card');
+  });
+
+  it('does not open inner insert gaps while placing a card', () => {
+    const wrapper = mountCanvas({ armedType: 'card' });
+    expect(wrapper.vm.isGapOpen(null, 'sys-checkout-card')).toBe(false);
+  });
+
+  it('resolves a left-half drop beside the page section', () => {
+    const wrapper = mountCanvas({ armedType: 'section' });
+    const item = wrapper.find('[data-page-block-id]').element;
+    item.getBoundingClientRect = () => ({
+      top: 100,
+      bottom: 400,
+      left: 100,
+      right: 700,
+      width: 600,
+      height: 300,
+    });
+    wrapper.vm.onCanvasDropEvent({
+      clientX: 250,
+      clientY: 250,
+      dataTransfer: { getData: () => 'section' },
+    });
+    expect(wrapper.emitted('drop')[0][0]).toMatchObject({
+      type: 'section',
+      side: 'left',
+      neighborId: 'sys-page-section',
+    });
+  });
+
+  it('resolves a right-half drop beside the page section', () => {
+    const wrapper = mountCanvas({ armedType: 'section' });
+    const item = wrapper.find('[data-page-block-id]').element;
+    item.getBoundingClientRect = () => ({
+      top: 100,
+      bottom: 400,
+      left: 100,
+      right: 700,
+      width: 600,
+      height: 300,
+    });
+    wrapper.vm.pageItemAtPoint = () => item;
+    wrapper.vm.cardAtPoint = () => null;
+    wrapper.vm.onCanvasDropEvent({
+      clientX: 550,
+      clientY: 250,
+      dataTransfer: { getData: () => 'section' },
+    });
+    expect(wrapper.emitted('drop')[0][0]).toMatchObject({
+      type: 'section',
+      side: 'right',
+      neighborId: 'sys-page-section',
+    });
+  });
+
+  it('resolves a top-band drop as a new row above the section', () => {
+    const wrapper = mountCanvas({ armedType: 'section' });
+    const item = wrapper.find('[data-page-block-id]').element;
+    item.getBoundingClientRect = () => ({
+      top: 100,
+      bottom: 400,
+      left: 100,
+      right: 700,
+      width: 600,
+      height: 300,
+    });
+    wrapper.vm.pageItemAtPoint = () => item;
+    wrapper.vm.cardAtPoint = () => null;
+    wrapper.vm.onCanvasDropEvent({
+      clientX: 400,
+      clientY: 130,
+      dataTransfer: { getData: () => 'section' },
+    });
+    expect(wrapper.emitted('drop')[0][0]).toMatchObject({
+      type: 'section',
+      side: 'before',
+      neighborId: 'sys-page-section',
+    });
+  });
+
+  it('treats the outer width as a side even near the top of the section', () => {
+    const wrapper = mountCanvas({ armedType: 'section' });
+    const rect = {
+      top: 100,
+      bottom: 400,
+      left: 100,
+      right: 700,
+      width: 600,
+      height: 300,
+    };
+    expect(wrapper.vm.sectionDropSide(rect, 160, 120)).toBe('left');
+    expect(wrapper.vm.sectionDropSide(rect, 640, 120)).toBe('right');
+    expect(wrapper.vm.sectionDropSide(rect, 400, 120)).toBe('before');
+    expect(wrapper.vm.sectionDropSide(rect, 400, 380)).toBe('after');
+  });
+
+  it('remaps a side drop on a full pair to a new row above or below', () => {
+    const layout = createDefaultLayout();
+    const checkout = findCheckoutCard(layout);
+    layout.blocks = [
+      {
+        id: 'sec-left',
+        type: 'section',
+        props: { width: 50, minHeight: 400 },
+        children: [checkout],
+      },
+      {
+        id: 'sec-right',
+        type: 'section',
+        props: { width: 50, minHeight: 400 },
+        children: [],
+      },
+    ];
+    const wrapper = mountCanvas({ layout, armedType: 'section' });
+    const item = wrapper.find('[data-page-block-id="sec-left"]').element;
+    item.getBoundingClientRect = () => ({
+      top: 100,
+      bottom: 400,
+      left: 100,
+      right: 400,
+      width: 300,
+      height: 300,
+    });
+    wrapper.vm.pageItemAtPoint = () => item;
+    wrapper.vm.cardAtPoint = () => null;
+    const below = wrapper.vm.resolveDropTarget(150, 260, 'section');
+    expect(below).toMatchObject({
+      side: 'after',
+      neighborId: 'sec-left',
+    });
+    expect(below.blocked).toBeUndefined();
+    const above = wrapper.vm.resolveDropTarget(150, 230, 'section');
+    expect(above).toMatchObject({
+      side: 'before',
+      neighborId: 'sec-left',
+    });
+    wrapper.vm.applyDropTarget(below);
+    expect(wrapper.vm.isPageItemDropSide('sec-left', 'left')).toBe(false);
+    expect(wrapper.vm.isPageItemDropSide('sec-left', 'right')).toBe(false);
+    expect(wrapper.vm.isPageItemDropSide('sec-left', 'after')).toBe(true);
+  });
+
+  it('shows card resize handles on all four edges and a splitter only on a shared row', () => {
+    const selected = mountCanvas({ selectedBlockId: 'sys-checkout-card' });
+    expect(selected.find('[aria-label="Resize card width"]').exists()).toBe(true);
+    expect(selected.find('[aria-label="Resize card width from left"]').exists()).toBe(
+      true
+    );
+    expect(selected.find('[aria-label="Resize card height"]').exists()).toBe(true);
+    expect(selected.find('[aria-label="Resize card height from top"]').exists()).toBe(
+      true
+    );
+    expect(selected.find('[aria-label="Resize card diagonally"]').exists()).toBe(
+      true
+    );
+    expect(selected.find('.section-splitter').exists()).toBe(false);
+
+    const titleSelected = mountCanvas({ selectedBlockId: 'sys-title' });
+    expect(titleSelected.find('[aria-label="Resize text width"]').exists()).toBe(
+      true
+    );
+    expect(
+      titleSelected.find('[aria-label="Resize text width from left"]').exists()
+    ).toBe(true);
+    expect(titleSelected.find('[aria-label="Resize text height"]').exists()).toBe(
+      true
+    );
+    expect(
+      titleSelected.find('[aria-label="Resize text height from top"]').exists()
+    ).toBe(true);
+    expect(
+      titleSelected.find('[aria-label="Resize text diagonally"]').exists()
+    ).toBe(true);
+
+    const layout = createDefaultLayout();
+    const checkout = findCheckoutCard(layout);
+    layout.blocks = [
+      {
+        id: 'sec-left',
+        type: 'section',
+        props: { width: 50 },
+        children: [checkout],
+      },
+      {
+        id: 'sec-right',
+        type: 'section',
+        props: { width: 50 },
+        children: [],
+      },
+    ];
+    const paired = mountCanvas({ layout });
+    expect(paired.find('.section-splitter').exists()).toBe(true);
+  });
+
+  it('emits a min height while dragging the card bottom edge', () => {
+    const wrapper = mountCanvas({ selectedBlockId: 'sys-checkout-card' });
+    const handle = wrapper.find('[aria-label="Resize card height"]');
+    const cardEl = wrapper.find('.canvas-card').element;
+    const card = findCheckoutCard(wrapper.vm.layout);
+    handle.element.closest = () => ({
+      getBoundingClientRect: () => ({
+        top: 100,
+        bottom: 300,
+        left: 40,
+        right: 440,
+        width: 400,
+        height: 200,
+      }),
+      parentElement: {
+        getBoundingClientRect: () => ({
+          top: 0,
+          bottom: 400,
+          left: 0,
+          right: 600,
+          width: 600,
+          height: 400,
+        }),
+      },
+    });
+    wrapper.vm.onCardHeightResizeDown(
+      {
+        preventDefault() {},
+        currentTarget: handle.element,
+        pointerId: 1,
+      },
+      card,
+      'bottom'
+    );
+    window.dispatchEvent(new MouseEvent('pointermove', { clientY: 420 }));
+    expect(wrapper.emitted('update-block-props')[0][0]).toEqual({
+      id: 'sys-checkout-card',
+      props: { minHeight: 80 },
+    });
+    window.dispatchEvent(new MouseEvent('pointerup'));
+  });
+
+  it('emits a min height while dragging the card top edge', () => {
+    const wrapper = mountCanvas({ selectedBlockId: 'sys-checkout-card' });
+    const handle = wrapper.find('[aria-label="Resize card height from top"]');
+    const cardEl = wrapper.find('.canvas-card').element;
+    const card = findCheckoutCard(wrapper.vm.layout);
+    handle.element.closest = () => ({
+      getBoundingClientRect: () => ({
+        top: 100,
+        bottom: 300,
+        left: 40,
+        right: 440,
+        width: 400,
+        height: 200,
+      }),
+      parentElement: {
+        getBoundingClientRect: () => ({
+          top: 0,
+          bottom: 400,
+          left: 0,
+          right: 600,
+          width: 600,
+          height: 400,
+        }),
+      },
+    });
+    wrapper.vm.onCardHeightResizeDown(
+      {
+        preventDefault() {},
+        currentTarget: handle.element,
+        pointerId: 1,
+      },
+      card,
+      'top'
+    );
+    window.dispatchEvent(new MouseEvent('pointermove', { clientY: 40 }));
+    expect(wrapper.emitted('update-block-props')[0][0]).toEqual({
+      id: 'sys-checkout-card',
+      props: { minHeight: 65 },
+    });
+    window.dispatchEvent(new MouseEvent('pointerup'));
+  });
+
+  it('emits a section min height while dragging the section bottom edge', () => {
+    const wrapper = mountCanvas({ selectedBlockId: 'sys-page-section' });
+    const handle = wrapper.find('[aria-label="Resize section height"]');
+    expect(handle.exists()).toBe(true);
+    const sectionEl = wrapper.find('[data-page-block-id]').element;
+    const cardEl = wrapper.find('.canvas-card').element;
+    sectionEl.getBoundingClientRect = () => ({
+      top: 100,
+      bottom: 500,
+      left: 0,
+      right: 600,
+      width: 600,
+      height: 400,
+    });
+    cardEl.getBoundingClientRect = () => ({
+      top: 124,
+      bottom: 324,
+      left: 40,
+      right: 440,
+      width: 400,
+      height: 200,
+    });
+    handle.element.closest = () => sectionEl;
+    wrapper.vm.onSectionHeightResizeDown(
+      {
+        preventDefault() {},
+        currentTarget: handle.element,
+        pointerId: 1,
+        clientY: 500,
+      },
+      wrapper.vm.layout.blocks[0]
+    );
+    window.dispatchEvent(new MouseEvent('pointermove', { clientY: 620 }));
+    expect(wrapper.emitted('resize-section-height')[0][0]).toEqual({
+      sectionId: 'sys-page-section',
+      height: 520,
+    });
+    window.dispatchEvent(new MouseEvent('pointermove', { clientY: 80 }));
+    const events = wrapper.emitted('resize-section-height');
+    expect(events[events.length - 1][0].height).toBe(
+      wrapper.vm.sectionContentFloor(sectionEl)
+    );
+    window.dispatchEvent(new MouseEvent('pointerup'));
+  });
+
+  it('emits a width percent while dragging a text box edge', () => {
+    const wrapper = mountCanvas({ selectedBlockId: 'sys-title' });
+    const handle = wrapper.find('[aria-label="Resize text width"]');
+    expect(handle.exists()).toBe(true);
+    handle.element.closest = () => ({
+      getBoundingClientRect: () => ({
+        top: 80,
+        bottom: 120,
+        left: 40,
+        right: 440,
+        width: 400,
+        height: 40,
+      }),
+      parentElement: {
+        getBoundingClientRect: () => ({
+          left: 0,
+          right: 400,
+          width: 400,
+        }),
+      },
+    });
+    wrapper.vm.onContentResizeDown(
+      {
+        preventDefault() {},
+        currentTarget: handle.element,
+        pointerId: 1,
+      },
+      checkoutChild(wrapper.vm.layout),
+      'right'
+    );
+    window.dispatchEvent(new MouseEvent('pointermove', { clientX: 240 }));
+    expect(wrapper.emitted('update-block-props')[0][0]).toEqual({
+      id: 'sys-title',
+      props: { width: 50 },
+    });
+    window.dispatchEvent(new MouseEvent('pointerup'));
+  });
+
+  it('emits a pixel height while dragging a text box edge', () => {
+    const wrapper = mountCanvas({ selectedBlockId: 'sys-title' });
+    const handle = wrapper.find('[aria-label="Resize text height"]');
+    expect(handle.exists()).toBe(true);
+    handle.element.closest = () => ({
+      getBoundingClientRect: () => ({
+        top: 80,
+        bottom: 120,
+        left: 40,
+        right: 440,
+        width: 400,
+        height: 40,
+      }),
+      parentElement: {
+        getBoundingClientRect: () => ({
+          left: 0,
+          right: 400,
+          width: 400,
+          height: 200,
+        }),
+      },
+    });
+    wrapper.vm.onContentResizeDown(
+      {
+        preventDefault() {},
+        currentTarget: handle.element,
+        pointerId: 1,
+      },
+      checkoutChild(wrapper.vm.layout),
+      'bottom'
+    );
+    window.dispatchEvent(new MouseEvent('pointermove', { clientY: 160 }));
+    expect(wrapper.emitted('update-block-props')[0][0]).toEqual({
+      id: 'sys-title',
+      props: { minHeight: 80 },
+    });
+    window.dispatchEvent(new MouseEvent('pointerup'));
+  });
+
+  it('emits width and height while dragging a text box corner', () => {
+    const wrapper = mountCanvas({ selectedBlockId: 'sys-title' });
+    const handle = wrapper.find('[aria-label="Resize text diagonally"]');
+    expect(handle.exists()).toBe(true);
+    handle.element.closest = () => ({
+      getBoundingClientRect: () => ({
+        top: 80,
+        bottom: 120,
+        left: 40,
+        right: 440,
+        width: 400,
+        height: 40,
+      }),
+      parentElement: {
+        getBoundingClientRect: () => ({
+          left: 0,
+          right: 400,
+          width: 400,
+        }),
+      },
+    });
+    wrapper.vm.onContentResizeDown(
+      {
+        preventDefault() {},
+        currentTarget: handle.element,
+        pointerId: 1,
+      },
+      checkoutChild(wrapper.vm.layout),
+      'se'
+    );
+    window.dispatchEvent(
+      new MouseEvent('pointermove', { clientX: 240, clientY: 160 })
+    );
+    expect(wrapper.emitted('update-block-props')[0][0]).toEqual({
+      id: 'sys-title',
+      props: { minHeight: 80, width: 50 },
+    });
+    window.dispatchEvent(new MouseEvent('pointerup'));
+  });
+
+  it('shows resize handles on a selected image', () => {
+    const image = createCustomBlock(CUSTOM_IMAGE);
+    image.id = 'img-1';
+    const wrapper = mountCanvas({
+      layout: insertCheckoutChild(createDefaultLayout(), image),
+      selectedBlockId: 'img-1',
+    });
+    expect(wrapper.find('[data-block-id="img-1"]').exists()).toBe(true);
+    expect(wrapper.find('[aria-label="Resize text width"]').exists()).toBe(true);
+    expect(wrapper.find('[aria-label="Resize text diagonally"]').exists()).toBe(
+      true
+    );
+  });
+
+  it('pins a content drop nearer the pin group than the last unpinned item', () => {
+    const wrapper = mountCanvas({ draggingType: 'button' });
+    stubCardSplitRects(wrapper);
+    const pinned = wrapper.vm.resolveDropTarget(300, 480, 'button');
+    expect(pinned.pinToBottom).toBe(true);
+    expect(pinned.parentId).toBe('sys-checkout-card');
+    expect(pinned.afterId).toBe('sys-remaining');
+    wrapper.vm.applyDropTarget(pinned);
+    expect(
+      wrapper.vm.isGapOpen('sys-remaining', 'sys-checkout-card', { pin: true })
+    ).toBe(true);
+    expect(wrapper.vm.isGapOpen('sys-remaining', 'sys-checkout-card')).toBe(
+      false
+    );
+  });
+
+  it('opens the stack-end gap when leftover is nearer the last unpinned item', () => {
+    const wrapper = mountCanvas({ draggingType: 'button' });
+    stubCardSplitRects(wrapper);
+    const target = wrapper.vm.resolveDropTarget(300, 200, 'button');
+    expect(target.pinToBottom).toBeFalsy();
+    expect(target.afterId).toBe('sys-remaining');
+    wrapper.vm.applyDropTarget(target);
+    expect(wrapper.vm.isGapOpen('sys-remaining', 'sys-checkout-card')).toBe(
+      true
+    );
+    expect(
+      wrapper.vm.isGapOpen('sys-remaining', 'sys-checkout-card', { pin: true })
+    ).toBe(false);
+  });
+
+  it('opens the stack-end gap when dragging up off the pin group', () => {
+    const wrapper = mountCanvas({ draggingType: 'button' });
+    stubCardSplitRects(wrapper);
+    expect(wrapper.vm.resolveDropTarget(300, 480, 'button').pinToBottom).toBe(
+      true
+    );
+    const upward = wrapper.vm.resolveDropTarget(300, 200, 'button');
+    expect(upward.pinToBottom).toBeFalsy();
+    wrapper.vm.applyDropTarget(upward);
+    expect(wrapper.vm.isGapOpen('sys-remaining', 'sys-checkout-card')).toBe(
+      true
+    );
+  });
+
+  it('pins an existing block dragged into the bottom band', () => {
+    const button = {
+      id: 'b-btn',
+      type: 'button',
+      locked: false,
+      props: { text: 'Join' },
+    };
+    const wrapper = mountCanvas({
+      layout: insertCheckoutChild(createDefaultLayout(), button, 4),
+    });
+    wrapper.vm.draggingBlockId = 'b-btn';
+    stubCardSplitRects(wrapper);
+    const target = wrapper.vm.resolveDropTarget(300, 480, 'button');
+    expect(target.pinToBottom).toBe(true);
+    expect(target.afterId).not.toBe('b-btn');
+    wrapper.vm.emitResolvedDrop({ dataTransfer: { getData: () => 'b-btn' } }, target);
+    expect(wrapper.emitted('move')[0][0]).toEqual(
+      expect.objectContaining({
+        id: 'b-btn',
+        pinToBottom: true,
+        parentId: 'sys-checkout-card',
+      })
+    );
+  });
+
+  it('keeps pinToBottom when dropping between pinned buttons', () => {
+    const first = createCustomBlock(CUSTOM_BUTTON);
+    first.id = 'pin-a';
+    first.props.pinToBottom = true;
+    const second = createCustomBlock(CUSTOM_BUTTON);
+    second.id = 'pin-b';
+    second.props.pinToBottom = true;
+    const layout = createDefaultLayout();
+    const card = findCheckoutCard(layout);
+    const checkout = card.children.pop();
+    card.children.push(first, second, checkout);
+    const wrapper = mountCanvas({ layout, draggingType: 'button' });
+    stubCardSplitRects(wrapper, { pinTop: 360 });
+    const target = wrapper.vm.resolveDropTarget(300, 400, 'button');
+    expect(target.pinToBottom).toBe(true);
+    expect(target.afterId).toBe('pin-a');
+  });
+
+  it('does not pin cards dropped on the bottom of another card', () => {
+    const wrapper = mountCanvas({ armedType: 'card' });
+    const cardEl = wrapper.find('[data-card-id]').element;
+    cardEl.getBoundingClientRect = () => ({
+      top: 100,
+      bottom: 500,
+      left: 100,
+      right: 500,
+      width: 400,
+      height: 400,
+    });
+    wrapper.vm.cardAtPoint = () => cardEl;
+    const target = wrapper.vm.resolveDropTarget(300, 480, 'card');
+    expect(target.pinToBottom).toBeFalsy();
+  });
+
+  it('targets the lower card when dropping in the bottom stacked section', () => {
+    const lowerCard = createCustomBlock(CUSTOM_CARD);
+    lowerCard.id = 'lower-card';
+    const lowerSection = createCustomBlock(CUSTOM_SECTION);
+    lowerSection.id = 'lower-section';
+    lowerSection.children = [lowerCard];
+    const layout = insertPageSectionInNewRow(
+      createDefaultLayout(),
+      PAGE_SECTION_ID,
+      'after',
+      lowerSection
+    );
+    const wrapper = mountCanvas({ layout, draggingType: 'button' });
+    const topCard = wrapper.find('[data-card-id="sys-checkout-card"]').element;
+    const bottomCard = wrapper.find('[data-card-id="lower-card"]').element;
+    const topSection = wrapper.find('[data-page-block-id="sys-page-section"]').element;
+    const bottomSection = wrapper.find('[data-page-block-id="lower-section"]').element;
+    topSection.getBoundingClientRect = () => ({
+      top: 80,
+      bottom: 360,
+      left: 40,
+      right: 760,
+      width: 720,
+      height: 280,
+    });
+    bottomSection.getBoundingClientRect = () => ({
+      top: 380,
+      bottom: 700,
+      left: 40,
+      right: 760,
+      width: 720,
+      height: 320,
+    });
+    topCard.getBoundingClientRect = () => ({
+      top: 120,
+      bottom: 300,
+      left: 120,
+      right: 520,
+      width: 400,
+      height: 180,
+    });
+    bottomCard.getBoundingClientRect = () => ({
+      top: 430,
+      bottom: 560,
+      left: 120,
+      right: 520,
+      width: 400,
+      height: 130,
+    });
+    const target = wrapper.vm.resolveDropTarget(300, 640, 'button');
+    expect(target.parentId).toBe('lower-card');
+    expect(target.pinToBottom).toBe(true);
+    wrapper.vm.applyDropTarget(target);
+    expect(wrapper.vm.isCardPinDrop('lower-card')).toBe(true);
+    expect(wrapper.vm.isCardPinDrop('sys-checkout-card')).toBe(false);
+    expect(wrapper.find('.canvas-card.drop-pin').exists()).toBe(false);
+    expect(wrapper.find('.canvas-section.drop-pin').exists()).toBe(false);
+    expect(
+      wrapper.vm.isGapOpen(null, 'lower-card', { pin: true })
+    ).toBe(true);
   });
 });

@@ -1,5 +1,7 @@
 export const PAGE_LAYOUT_TEMPLATE_KEY = 'key-page-layout';
-export const PAGE_LAYOUT_VERSION = 1;
+export const PAGE_LAYOUT_VERSION = 2;
+export const CHECKOUT_CARD_ID = 'sys-checkout-card';
+export const PAGE_SECTION_ID = 'sys-page-section';
 
 export const SYSTEM_TITLE = 'system.title';
 export const SYSTEM_DESCRIPTION = 'system.description';
@@ -13,6 +15,8 @@ export const CUSTOM_IMAGE = 'image';
 export const CUSTOM_BUTTON = 'button';
 export const CUSTOM_DIVIDER = 'divider';
 export const CUSTOM_COLUMNS = 'columns';
+export const CUSTOM_CARD = 'card';
+export const CUSTOM_SECTION = 'section';
 
 export type SystemBlockType =
   | typeof SYSTEM_TITLE
@@ -27,7 +31,9 @@ export type CustomBlockType =
   | typeof CUSTOM_IMAGE
   | typeof CUSTOM_BUTTON
   | typeof CUSTOM_DIVIDER
-  | typeof CUSTOM_COLUMNS;
+  | typeof CUSTOM_COLUMNS
+  | typeof CUSTOM_CARD
+  | typeof CUSTOM_SECTION;
 
 export type PageBlockType = SystemBlockType | CustomBlockType;
 
@@ -37,6 +43,7 @@ export interface PageBlock {
   locked?: boolean;
   props?: Record<string, string | number | boolean | null | undefined>;
   columns?: PageBlock[][];
+  children?: PageBlock[];
 }
 
 export interface PageLayout {
@@ -51,6 +58,8 @@ export const CUSTOM_BLOCK_TYPES: CustomBlockType[] = [
   CUSTOM_BUTTON,
   CUSTOM_DIVIDER,
   CUSTOM_COLUMNS,
+  CUSTOM_CARD,
+  CUSTOM_SECTION,
 ];
 
 export const SYSTEM_BLOCK_TYPES: SystemBlockType[] = [

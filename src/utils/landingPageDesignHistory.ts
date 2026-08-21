@@ -38,6 +38,8 @@ const COLOR_PROP_KEYS = new Set([
 const SIZE_PROP_KEYS = new Set([
   'fontSize',
   'width',
+  'minHeight',
+  'borderRadius',
   'gap',
   'thickness',
   'dividerThickness',

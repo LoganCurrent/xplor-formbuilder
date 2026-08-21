@@ -36,8 +36,8 @@
                 type="button"
                 class="xy-step"
                 :aria-label="`Increase ${field.aria}`"
-                @mousedown.prevent
-                @click="nudge(field.key, 1)"
+                @mousedown.prevent="startNudge(field.key, 1, $event)"
+                @touchstart.prevent="startNudge(field.key, 1, $event)"
               >
                 <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true">
                   <path
@@ -55,8 +55,8 @@
                 class="xy-step"
                 :aria-label="`Decrease ${field.aria}`"
                 :disabled="value(field.key) <= 0"
-                @mousedown.prevent
-                @click="nudge(field.key, -1)"
+                @mousedown.prevent="startNudge(field.key, -1, $event)"
+                @touchstart.prevent="startNudge(field.key, -1, $event)"
               >
                 <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true">
                   <path
@@ -78,6 +78,7 @@
 </template>
 <script>
 import {
+  CUSTOM_CARD,
   SYSTEM_CHECKOUT,
   defaultSpacingForType,
   usesButtonPadding,
@@ -91,10 +92,27 @@ export default {
       required: true,
     },
   },
+  data() {
+    return {
+      nudgeDelay: null,
+      nudgeRepeat: null,
+      nudgeStop: null,
+    };
+  },
+  beforeUnmount() {
+    this.stopNudge();
+  },
   computed: {
     groups() {
-      const groups = [{ label: 'Margin', shortLabel: 'Margin', prefix: 'margin' }];
-      if (usesButtonPadding(this.block.type)) {
+      const groups = [];
+      if (this.block.type !== CUSTOM_CARD) {
+        groups.push({
+          label: 'Margin',
+          shortLabel: 'Margin',
+          prefix: 'margin',
+        });
+      }
+      if (usesButtonPadding(this.block.type) || this.block.type === CUSTOM_CARD) {
         groups.push({
           label:
             this.block.type === SYSTEM_CHECKOUT ? 'Button padding' : 'Padding',
@@ -158,6 +176,44 @@ export default {
     },
     nudge(key, delta) {
       this.set(key, Math.max(0, this.value(key) + delta));
+    },
+    startNudge(key, delta, event) {
+      if (delta < 0 && this.value(key) <= 0) {
+        return;
+      }
+      event?.preventDefault?.();
+      this.stopNudge();
+      this.nudge(key, delta);
+      const stop = () => this.stopNudge();
+      this.nudgeStop = stop;
+      window.addEventListener('mouseup', stop);
+      window.addEventListener('pointerup', stop);
+      window.addEventListener('touchend', stop);
+      this.nudgeDelay = window.setTimeout(() => {
+        this.nudgeRepeat = window.setInterval(() => {
+          if (delta < 0 && this.value(key) <= 0) {
+            this.stopNudge();
+            return;
+          }
+          this.nudge(key, delta);
+        }, 50);
+      }, 350);
+    },
+    stopNudge() {
+      if (this.nudgeDelay) {
+        window.clearTimeout(this.nudgeDelay);
+        this.nudgeDelay = null;
+      }
+      if (this.nudgeRepeat) {
+        window.clearInterval(this.nudgeRepeat);
+        this.nudgeRepeat = null;
+      }
+      if (this.nudgeStop) {
+        window.removeEventListener('mouseup', this.nudgeStop);
+        window.removeEventListener('pointerup', this.nudgeStop);
+        window.removeEventListener('touchend', this.nudgeStop);
+        this.nudgeStop = null;
+      }
     },
   },
 };

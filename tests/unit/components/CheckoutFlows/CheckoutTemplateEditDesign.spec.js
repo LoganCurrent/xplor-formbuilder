@@ -4,6 +4,16 @@ import * as api from '@/api';
 import updateLandingPageURL from '@/utils/updateLandingPageURL';
 import CheckoutTemplateEditDesign from '@/components/CheckoutFlows/CheckoutTemplateEditDesign.vue';
 import { createDefaultMocks } from 'tests/test-helpers';
+import {
+  checkoutChildren,
+  findBlock,
+  findCheckoutCard,
+  pageLayoutRows,
+} from '@/utils/landingPageLayout';
+
+function contentBlocks(wrapper) {
+  return checkoutChildren(wrapper.vm.pageLayout);
+}
 
 jest.mock('@/api', () => ({
   getLandingPageTemplatePreview: jest.fn(),
@@ -329,12 +339,42 @@ describe('CheckoutTemplateEditDesign.vue', () => {
       });
     }
 
+    it('hides page colour from chrome fields in the visual editor', () => {
+      const wrapper = shallowMount(CheckoutTemplateEditDesign, {
+        props: {
+          checkoutflow: mockCheckoutflow,
+          template: {
+            id: 1,
+            fields: JSON.stringify([
+              { key: 'key-logo', type: 'image', order: 1, default: '' },
+              { key: 'key-page-header-color', type: 'color', order: 2, default: '#fff' },
+              { type: 'divider', order: 3 },
+              { key: 'key-page-color', type: 'color', order: 4, default: '#F3F7F9' },
+              { key: 'key-page-layout', type: 'text', order: 5, default: '' },
+            ]),
+          },
+        },
+        ...createDefaultMocks({
+          featureFlags: {
+            landingPageEditDesignUrlRewrite: false,
+            landingPageVisualEditor: true,
+          },
+          getters: { currentAccountSubdomain: 'testaccount' },
+        }),
+      });
+
+      expect(wrapper.vm.fieldsComputed.map((field) => field.key)).toEqual([
+        'key-logo',
+        'key-page-header-color',
+      ]);
+    });
+
     it('seeds a default page layout onto key-page-layout', () => {
       const wrapper = mountVisualEditor();
       expect(wrapper.vm.formFields['key-page-layout']).toContain(
         'system.checkoutPackage'
       );
-      expect(wrapper.vm.pageLayout.blocks[0].type).toBe('system.title');
+      expect(contentBlocks(wrapper)[0].type).toBe('system.title');
     });
 
     it('inserts a heading after the title without saving until Save and Exit', async () => {
@@ -343,7 +383,7 @@ describe('CheckoutTemplateEditDesign.vue', () => {
       api.updateCheckoutFlow.mockClear();
       wrapper.vm.insertAt('sys-title', 'heading');
 
-      expect(wrapper.vm.pageLayout.blocks[1].type).toBe('heading');
+      expect(contentBlocks(wrapper)[1].type).toBe('heading');
       expect(api.updateCheckoutFlow).not.toHaveBeenCalled();
 
       wrapper.vm.syncLayoutIntoFormFields();
@@ -492,39 +532,40 @@ describe('CheckoutTemplateEditDesign.vue', () => {
     it('places a heading inside a columns block', () => {
       const wrapper = mountVisualEditor();
       wrapper.vm.onCanvasDrop({ afterId: 'sys-title', type: 'columns' });
-      const columnsId = wrapper.vm.pageLayout.blocks[1].id;
+      const columnsId = contentBlocks(wrapper)[1].id;
       wrapper.vm.onCanvasDrop({
         afterId: null,
         type: 'heading',
         parentId: columnsId,
         columnIndex: 0,
       });
-      expect(wrapper.vm.pageLayout.blocks[1].columns[0][0].type).toBe('heading');
+      expect(findBlock(wrapper.vm.pageLayout, columnsId).columns[0][0].type).toBe(
+        'heading'
+      );
     });
 
     it('moves the default title into a columns block', () => {
       const wrapper = mountVisualEditor();
       wrapper.vm.onCanvasDrop({ afterId: 'sys-title', type: 'columns' });
-      const columnsId = wrapper.vm.pageLayout.blocks[1].id;
+      const columnsId = contentBlocks(wrapper)[1].id;
       wrapper.vm.onCanvasMove({
         id: 'sys-title',
         afterId: null,
         parentId: columnsId,
         columnIndex: 0,
       });
-      const columns = wrapper.vm.pageLayout.blocks.find(
-        (block) => block.id === columnsId
-      );
+      const columns = findBlock(wrapper.vm.pageLayout, columnsId);
       expect(columns.columns[0][0].type).toBe('system.title');
-      expect(
-        wrapper.vm.pageLayout.blocks.some((block) => block.id === 'sys-title')
-      ).toBe(false);
+      expect(Boolean(findBlock(wrapper.vm.pageLayout, 'sys-title'))).toBe(true);
+      expect(contentBlocks(wrapper).some((block) => block.id === 'sys-title')).toBe(
+        false
+      );
     });
 
     it('keeps Custom Name and Custom Description after deleting their columns', () => {
       const wrapper = mountVisualEditor();
       wrapper.vm.onCanvasDrop({ afterId: 'sys-title', type: 'columns' });
-      const columnsId = wrapper.vm.pageLayout.blocks[1].id;
+      const columnsId = contentBlocks(wrapper)[1].id;
       wrapper.vm.onCanvasMove({
         id: 'sys-title',
         afterId: null,
@@ -539,18 +580,12 @@ describe('CheckoutTemplateEditDesign.vue', () => {
       });
       wrapper.vm.selectedBlockId = columnsId;
       wrapper.vm.onRemoveSelectedBlock();
+      expect(Boolean(findBlock(wrapper.vm.pageLayout, columnsId))).toBe(false);
       expect(
-        wrapper.vm.pageLayout.blocks.some((block) => block.id === columnsId)
-      ).toBe(false);
-      expect(
-        wrapper.vm.pageLayout.blocks.some(
-          (block) => block.type === 'system.title'
-        )
+        Boolean(findBlock(wrapper.vm.pageLayout, 'sys-title'))
       ).toBe(true);
       expect(
-        wrapper.vm.pageLayout.blocks.some(
-          (block) => block.type === 'system.description'
-        )
+        Boolean(findBlock(wrapper.vm.pageLayout, 'sys-description'))
       ).toBe(true);
     });
 
@@ -559,17 +594,15 @@ describe('CheckoutTemplateEditDesign.vue', () => {
       api.updateCheckoutFlow.mockClear();
       wrapper.vm.onCanvasDrop({ afterId: 'sys-title', type: 'heading' });
 
-      expect(wrapper.vm.pageLayout.blocks[1].type).toBe('heading');
-      expect(wrapper.vm.selectedBlockId).toBe(
-        wrapper.vm.pageLayout.blocks[1].id
-      );
+      expect(contentBlocks(wrapper)[1].type).toBe('heading');
+      expect(wrapper.vm.selectedBlockId).toBe(contentBlocks(wrapper)[1].id);
       expect(api.updateCheckoutFlow).not.toHaveBeenCalled();
     });
 
     it('moves a default checkout block when it is dragged', () => {
       const wrapper = mountVisualEditor();
       wrapper.vm.onCanvasMove({ id: 'sys-checkout', afterId: null });
-      expect(wrapper.vm.pageLayout.blocks[0].type).toBe(
+      expect(contentBlocks(wrapper)[0].type).toBe(
         'system.checkoutPackage'
       );
     });
@@ -583,14 +616,12 @@ describe('CheckoutTemplateEditDesign.vue', () => {
 
     it('undoes an inserted heading and restores the previous layout', () => {
       const wrapper = mountVisualEditor();
-      const originalTypes = wrapper.vm.pageLayout.blocks.map(
-        (block) => block.type
-      );
+      const originalTypes = contentBlocks(wrapper).map((block) => block.type);
       wrapper.vm.insertAt('sys-title', 'heading');
-      expect(wrapper.vm.pageLayout.blocks[1].type).toBe('heading');
+      expect(contentBlocks(wrapper)[1].type).toBe('heading');
       expect(wrapper.vm.canUndoDesign).toBe(true);
       wrapper.vm.undoDesign();
-      expect(wrapper.vm.pageLayout.blocks.map((block) => block.type)).toEqual(
+      expect(contentBlocks(wrapper).map((block) => block.type)).toEqual(
         originalTypes
       );
       expect(wrapper.vm.canUndoDesign).toBe(false);
@@ -602,11 +633,11 @@ describe('CheckoutTemplateEditDesign.vue', () => {
       wrapper.vm.onBlockPropsUpdate({ paddingTop: 10 });
       wrapper.vm.onBlockPropsUpdate({ paddingTop: 24 });
       wrapper.vm.onBlockPropsUpdate({ paddingLeft: 40 });
-      expect(wrapper.vm.pageLayout.blocks[0].props.paddingTop).toBe(24);
-      expect(wrapper.vm.pageLayout.blocks[0].props.paddingLeft).toBe(40);
+      expect(contentBlocks(wrapper)[0].props.paddingTop).toBe(24);
+      expect(contentBlocks(wrapper)[0].props.paddingLeft).toBe(40);
       wrapper.vm.undoDesign();
-      expect(wrapper.vm.pageLayout.blocks[0].props.paddingTop).toBeUndefined();
-      expect(wrapper.vm.pageLayout.blocks[0].props.paddingLeft).toBeUndefined();
+      expect(contentBlocks(wrapper)[0].props.paddingTop).toBeUndefined();
+      expect(contentBlocks(wrapper)[0].props.paddingLeft).toBeUndefined();
       expect(wrapper.vm.canUndoDesign).toBe(false);
     });
 
@@ -635,7 +666,7 @@ describe('CheckoutTemplateEditDesign.vue', () => {
       expect(wrapper.vm.canRedoDesign).toBe(true);
       wrapper.vm.insertAt('sys-title', 'text');
       expect(wrapper.vm.canRedoDesign).toBe(false);
-      expect(wrapper.vm.pageLayout.blocks[1].type).toBe('text');
+      expect(contentBlocks(wrapper)[1].type).toBe('text');
     });
 
     it('undoes with Ctrl+Z and redoes with Ctrl+Shift+Z', () => {
@@ -652,7 +683,7 @@ describe('CheckoutTemplateEditDesign.vue', () => {
         target: document.body,
       });
       expect(preventDefault).toHaveBeenCalled();
-      expect(wrapper.vm.pageLayout.blocks[1].type).not.toBe('heading');
+      expect(contentBlocks(wrapper)[1].type).not.toBe('heading');
       wrapper.vm.onEditorShortcut({
         key: 'z',
         code: 'KeyZ',
@@ -662,16 +693,16 @@ describe('CheckoutTemplateEditDesign.vue', () => {
         stopPropagation,
         target: document.body,
       });
-      expect(wrapper.vm.pageLayout.blocks[1].type).toBe('heading');
+      expect(contentBlocks(wrapper)[1].type).toBe('heading');
     });
 
     it('removes an empty heading when its text is cleared', () => {
       const wrapper = mountVisualEditor();
       wrapper.vm.insertAt('sys-title', 'heading');
-      const headingId = wrapper.vm.pageLayout.blocks[1].id;
+      const headingId = contentBlocks(wrapper)[1].id;
       wrapper.vm.onCanvasTextUpdate({ id: headingId, text: '   ' });
       expect(
-        wrapper.vm.pageLayout.blocks.some((block) => block.id === headingId)
+        Boolean(findBlock(wrapper.vm.pageLayout, headingId))
       ).toBe(false);
       expect(wrapper.vm.selectedBlockId).toBeNull();
     });
@@ -679,12 +710,44 @@ describe('CheckoutTemplateEditDesign.vue', () => {
     it('removes an empty heading when it is deselected', () => {
       const wrapper = mountVisualEditor();
       wrapper.vm.insertAt('sys-title', 'heading');
-      const headingId = wrapper.vm.pageLayout.blocks[1].id;
+      const headingId = contentBlocks(wrapper)[1].id;
       wrapper.vm.onBlockPropsUpdate({ text: '' });
       wrapper.vm.onCanvasSelect(null);
       expect(
-        wrapper.vm.pageLayout.blocks.some((block) => block.id === headingId)
+        Boolean(findBlock(wrapper.vm.pageLayout, headingId))
       ).toBe(false);
+    });
+
+    it('places a palette card onto the page even if the drop hits inner content', () => {
+      const wrapper = mountVisualEditor();
+      wrapper.vm.onCanvasDrop({
+        afterId: 'sys-title',
+        type: 'card',
+        parentId: 'sys-checkout-card',
+      });
+      expect(wrapper.vm.pageLayout.blocks[0].type).toBe('section');
+      expect(
+        wrapper.vm.pageLayout.blocks[0].children.filter(
+          (block) => block.type === 'card'
+        )
+      ).toHaveLength(2);
+    });
+
+    it('places a section beside the checkout card as a 50/50 row', () => {
+      const wrapper = mountVisualEditor();
+      wrapper.vm.onCanvasDrop({
+        type: 'section',
+        side: 'left',
+        neighborId: 'sys-checkout-card',
+        afterId: 'sys-checkout-card',
+      });
+      const rows = pageLayoutRows(wrapper.vm.pageLayout.blocks);
+      const pair = rows.find((row) => row.length === 2);
+      expect(pair).toBeTruthy();
+      expect(pair.every((block) => block.props.width === 50)).toBe(true);
+      expect(findCheckoutCard(wrapper.vm.pageLayout)?.id).toBe(
+        'sys-checkout-card'
+      );
     });
   });
 

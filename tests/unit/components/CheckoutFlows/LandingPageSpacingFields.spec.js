@@ -3,6 +3,7 @@ import LandingPageSpacingFields from '@/components/CheckoutFlows/LandingPageSpac
 import {
   createCustomBlock,
   CUSTOM_BUTTON,
+  CUSTOM_CARD,
   CUSTOM_HEADING,
   SYSTEM_CHECKOUT,
 } from '@/utils/landingPageLayout';
@@ -41,9 +42,21 @@ describe('LandingPageSpacingFields.vue', () => {
     });
 
     wrapper.vm.nudge('marginBottom', 1);
-    expect(wrapper.emitted('update-props')[0][0]).toEqual({ marginBottom: 9 });
+    expect(wrapper.emitted('update-props')[0][0]).toEqual({ marginBottom: 1 });
     wrapper.vm.nudge('marginLeft', -1);
     expect(wrapper.emitted('update-props')[1][0]).toEqual({ marginLeft: 0 });
+  });
+
+  it('shows padding controls for cards in the same layout as buttons', () => {
+    const card = createCustomBlock(CUSTOM_CARD);
+    const wrapper = shallowMount(LandingPageSpacingFields, {
+      props: { block: card },
+      ...createDefaultMocks(),
+    });
+    expect(wrapper.vm.groups.map((group) => group.prefix)).toEqual(['padding']);
+    expect(wrapper.text()).toContain('X Padding');
+    expect(wrapper.text()).toContain('Y Padding');
+    expect(wrapper.text()).not.toContain('X Margin');
   });
 
   it('shows padding controls only for buttons and Buy now', () => {
@@ -83,5 +96,27 @@ describe('LandingPageSpacingFields.vue', () => {
     expect(checkoutWrapper.text()).toContain('Y Button padding');
     expect(checkoutWrapper.text()).toContain('X Margin');
     expect(checkoutWrapper.text()).not.toContain('Horizontal');
+  });
+
+  it('repeats a spacing nudge while the stepper is held', () => {
+    jest.useFakeTimers();
+    const heading = createCustomBlock(CUSTOM_HEADING);
+    const wrapper = shallowMount(LandingPageSpacingFields, {
+      props: { block: heading },
+      ...createDefaultMocks(),
+    });
+
+    wrapper.vm.startNudge('marginBottom', 1, { preventDefault() {} });
+    expect(wrapper.emitted('update-props')).toHaveLength(1);
+
+    jest.advanceTimersByTime(350);
+    jest.advanceTimersByTime(150);
+    expect(wrapper.emitted('update-props').length).toBeGreaterThan(1);
+
+    window.dispatchEvent(new Event('mouseup'));
+    const countAfterRelease = wrapper.emitted('update-props').length;
+    jest.advanceTimersByTime(200);
+    expect(wrapper.emitted('update-props')).toHaveLength(countAfterRelease);
+    jest.useRealTimers();
   });
 });

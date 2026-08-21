@@ -40,6 +40,12 @@ describe('landingPageDesignHistory', () => {
     expect(coalesceKeyForBlockProps('b1', { fontSize: 20 })).toBe(
       'size:b1:fontSize'
     );
+    expect(coalesceKeyForBlockProps('b1', { borderRadius: 8 })).toBe(
+      'size:b1:borderRadius'
+    );
+    expect(coalesceKeyForBlockProps('b1', { minHeight: 240 })).toBe(
+      'size:b1:minHeight'
+    );
     expect(coalesceKeyForBlockProps('b1', { text: 'Hi' })).toBe('text:b1:text');
     expect(coalesceKeyForBlockProps('b1', { align: 'left' })).toBeUndefined();
     expect(coalesceKeyForPageCopy('button_color')).toBe('color:page:button_color');

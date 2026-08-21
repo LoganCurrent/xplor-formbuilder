@@ -32,6 +32,17 @@ describe('LandingPageInsertGhost.vue', () => {
     expect(wrapper.text()).toContain('555-0100');
   });
 
+  it('stretches a button preview to fill the insert box', () => {
+    const wrapper = shallowMount(LandingPageInsertGhost, {
+      props: { type: 'button' },
+      ...createDefaultMocks(),
+    });
+    const button = wrapper.find('.custom-button');
+    expect(button.exists()).toBe(true);
+    expect(button.element.style.width).toBe('100%');
+    expect(button.element.style.display).toBe('flex');
+  });
+
   it('previews the text of a block being moved', () => {
     const wrapper = shallowMount(LandingPageInsertGhost, {
       props: {

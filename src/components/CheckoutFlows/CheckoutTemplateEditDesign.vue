@@ -114,6 +114,10 @@
                     @drop="onCanvasDrop"
                     @move="onCanvasMove"
                     @remove-block="onCanvasRemoveBlock"
+                    @resize-sections="onResizeSections"
+                    @resize-section-height="onResizeSectionHeight"
+                    @resize-end="endHistoryGesture"
+                    @update-block-props="onCanvasBlockProps"
                     @cancel-place="onPaletteDragEnd"
                     @update-text="onCanvasTextUpdate"
                     @update-setting="onCanvasSettingUpdate"
@@ -138,6 +142,7 @@
                   :selected-block="selectedBlock"
                   :page-font="formFields['key-page-font-family']"
                   :page-copy="pageCopy"
+                  :paired-section="selectedSectionIsPaired"
                   :active-formats="activeFormats"
                   @update-props="onBlockPropsUpdate"
                   @update-setting="onCanvasSettingUpdate"
@@ -181,19 +186,29 @@ import LandingPageDesignInspector from './LandingPageDesignInspector.vue';
 import LandingPageDesignPalette from './LandingPageDesignPalette.vue';
 import {
   PAGE_LAYOUT_TEMPLATE_KEY,
+  PAGE_SECTION_ID,
   canDropInColumn,
   createCustomBlock,
   createDefaultLayout,
   ensureRequiredSystemBlocks,
   findBlock,
+  findPageRowForBlock,
+  insertBesidePageItem,
   insertBlockAfter,
+  insertPageSectionInNewRow,
   isCustomBlockType,
+  moveBesidePageItem,
   moveBlockAfter,
+  movePageSectionInNewRow,
   parsePageLayout,
   removeBlock,
+  resizeAdjacentSectionWidths,
+  resizeSectionHeight,
+  setSectionWidth,
   shouldDeleteEmptyTextBlock,
   stringifyPageLayout,
   updateBlockProps,
+  deletionBlockedMessage,
 } from '@/utils/landingPageLayout';
 import {
   coalesceKeyForBlockProps,
@@ -373,7 +388,26 @@ export default {
     },
     fieldsComputed() {
       const list = this.fields || [];
-      return list.filter((f) => f.key !== PAGE_LAYOUT_TEMPLATE_KEY);
+      const hidden = new Set([PAGE_LAYOUT_TEMPLATE_KEY]);
+      if (this.isVisualEditorEnabled) {
+        hidden.add('key-page-color');
+      }
+      const filtered = list.filter(
+        (field) => field.type === 'divider' || !hidden.has(field.key)
+      );
+      return filtered.filter((field, index, fields) => {
+        if (field.type !== 'divider') {
+          return true;
+        }
+        const previous = fields[index - 1];
+        const next = fields[index + 1];
+        return (
+          previous &&
+          next &&
+          previous.type !== 'divider' &&
+          next.type !== 'divider'
+        );
+      });
     },
     isVisualEditorEnabled() {
       return (
@@ -382,6 +416,14 @@ export default {
     },
     selectedBlock() {
       return findBlock(this.pageLayout, this.selectedBlockId);
+    },
+    selectedSectionIsPaired() {
+      const block = this.selectedBlock;
+      if (!block || block.type !== 'section') {
+        return false;
+      }
+      const row = findPageRowForBlock(this.pageLayout.blocks, block.id);
+      return Boolean(row && row.length === 2);
     },
     previewFontFamily() {
       return this.previewBlockFont || this.previewPageFont || null;
@@ -558,7 +600,30 @@ export default {
       }
     },
     insertAt(afterId, type, columnTarget) {
-      if (columnTarget && !canDropInColumn(type)) {
+      const parent = columnTarget?.parentId
+        ? findBlock(this.pageLayout, columnTarget.parentId)
+        : null;
+      if (parent?.type === 'columns' && !canDropInColumn(type)) {
+        return;
+      }
+      if (type === 'section') {
+        this.applyDocumentChange(() => {
+          const block = createCustomBlock(type);
+          const neighborId =
+            afterId ||
+            this.pageLayout.blocks.find((item) => item.type === 'section')?.id ||
+            null;
+          const side = afterId ? 'after' : 'before';
+          this.pageLayout = insertPageSectionInNewRow(
+            this.pageLayout,
+            neighborId || PAGE_SECTION_ID,
+            side,
+            block
+          );
+          this.selectedBlockId = block.id;
+          this.armedBlockType = null;
+          this.draggingType = null;
+        });
         return;
       }
       this.applyDocumentChange(() => {
@@ -574,17 +639,99 @@ export default {
         this.draggingType = null;
       });
     },
-    onCanvasDrop({ afterId, type, parentId, columnIndex }) {
+    onCanvasDrop({ afterId, type, parentId, columnIndex, side, neighborId, pinToBottom }) {
+      const cardStack =
+        type === 'card' &&
+        (side === 'before' || side === 'after') &&
+        neighborId;
+      if (
+        type &&
+        isCustomBlockType(type) &&
+        ((side === 'left' || side === 'right') && neighborId || cardStack)
+      ) {
+        this.applyDocumentChange(() => {
+          const block = createCustomBlock(type);
+          this.pageLayout = insertBesidePageItem(
+            this.pageLayout,
+            neighborId,
+            side,
+            block
+          );
+          this.selectedBlockId = block.id;
+          this.armedBlockType = null;
+          this.draggingType = null;
+        });
+        this.onPaletteDragEnd();
+        return;
+      }
+      if (
+        type === 'section' &&
+        (side === 'before' || side === 'after') &&
+        neighborId
+      ) {
+        this.applyDocumentChange(() => {
+          const block = createCustomBlock(type);
+          this.pageLayout = insertPageSectionInNewRow(
+            this.pageLayout,
+            neighborId,
+            side,
+            block
+          );
+          this.selectedBlockId = block.id;
+          this.armedBlockType = null;
+          this.draggingType = null;
+        });
+        this.onPaletteDragEnd();
+        return;
+      }
       const columnTarget =
-        parentId != null ? { parentId, columnIndex } : null;
+        parentId != null || pinToBottom
+          ? { parentId, columnIndex, pinToBottom }
+          : null;
       if (type && isCustomBlockType(type)) {
         this.insertAt(afterId, type, columnTarget);
       }
       this.onPaletteDragEnd();
     },
-    onCanvasMove({ id, afterId, parentId, columnIndex }) {
+    onCanvasMove({ id, afterId, parentId, columnIndex, side, neighborId, pinToBottom }) {
+      const moving = findBlock(this.pageLayout, id);
+      const cardStack =
+        moving?.type === 'card' &&
+        (side === 'before' || side === 'after') &&
+        neighborId;
+      if (
+        ((side === 'left' || side === 'right') && neighborId) ||
+        cardStack
+      ) {
+        this.applyDocumentChange(() => {
+          this.pageLayout = moveBesidePageItem(
+            this.pageLayout,
+            id,
+            neighborId,
+            side
+          );
+          this.selectedBlockId = id;
+        });
+        return;
+      }
+      if ((side === 'before' || side === 'after') && neighborId) {
+        if (moving?.type === 'section') {
+          this.applyDocumentChange(() => {
+            this.pageLayout = movePageSectionInNewRow(
+              this.pageLayout,
+              id,
+              neighborId,
+              side
+            );
+            this.selectedBlockId = id;
+          });
+          return;
+        }
+      }
       const columnTarget =
-        parentId != null ? { parentId, columnIndex } : null;
+        parentId != null || pinToBottom
+          ? { parentId, columnIndex, pinToBottom }
+          : null;
       this.applyDocumentChange(() => {
         this.pageLayout = moveBlockAfter(
           this.pageLayout,
@@ -595,7 +742,13 @@ export default {
         this.selectedBlockId = id;
       });
     },
-    onCanvasRemoveBlock(id) {
+    tryRemoveBlock(id) {
+      const block = findBlock(this.pageLayout, id);
+      const message = deletionBlockedMessage(block);
+      if (message) {
+        this.$message({ type: 'error', message });
+        return;
+      }
       this.applyDocumentChange(() => {
         this.pageLayout = ensureRequiredSystemBlocks(
           removeBlock(this.pageLayout, id)
@@ -604,6 +757,46 @@ export default {
           this.selectedBlockId = null;
         }
       });
+    },
+    onCanvasRemoveBlock(id) {
+      this.tryRemoveBlock(id);
+    },
+    onResizeSections({ leftId, rightId, leftPercent }) {
+      const key = `section-width:${leftId}:${rightId}`;
+      this.applyDocumentChange(() => {
+        this.pageLayout = resizeAdjacentSectionWidths(
+          this.pageLayout,
+          leftId,
+          rightId,
+          leftPercent
+        );
+      }, key);
+      this.designHistory.beginGesture(key);
+    },
+    onResizeSectionHeight({ sectionId, height }) {
+      if (!sectionId) {
+        return;
+      }
+      const key = `size:${sectionId}:minHeight`;
+      this.applyDocumentChange(() => {
+        this.pageLayout = resizeSectionHeight(
+          this.pageLayout,
+          sectionId,
+          height
+        );
+      }, key);
+      this.designHistory.beginGesture(key);
+    },
+    onCanvasBlockProps({ id, props }) {
+      if (!id || !props) {
+        return;
+      }
+      this.selectedBlockId = id;
+      this.onBlockPropsUpdate(props);
+      const key = coalesceKeyForBlockProps(id, props);
+      if (key && key.startsWith('size:')) {
+        this.designHistory.beginGesture(key);
+      }
     },
     removeEmptyTextBlockIfNeeded(id) {
       const block = findBlock(this.pageLayout, id);
@@ -692,7 +885,6 @@ export default {
       ) {
         return;
       }
-      event.dataTransfer && (event.dataTransfer.dropEffect = 'move');
       canvas.updateDropTargetFromPoint(event);
     },
     onPreviewPaneDrop(event) {
@@ -741,8 +933,10 @@ export default {
     },
     onPaletteDragEnd() {
       this.postToIframe(editorMessage('dragEnd'));
-      this.draggingType = null;
       this.activeDropAfterId = undefined;
+      window.setTimeout(() => {
+        this.draggingType = null;
+      }, 0);
     },
     slotAfterIdAtPoint(clientX, clientY) {
       const iframe =
@@ -797,6 +991,26 @@ export default {
         props
       );
       this.applyDocumentChange(() => {
+        if (
+          this.selectedBlock?.type === 'section' &&
+          Object.prototype.hasOwnProperty.call(props, 'width')
+        ) {
+          this.pageLayout = setSectionWidth(
+            this.pageLayout,
+            this.selectedBlockId,
+            Number(props.width)
+          );
+          const rest = { ...props };
+          delete rest.width;
+          if (Object.keys(rest).length) {
+            this.pageLayout = updateBlockProps(
+              this.pageLayout,
+              this.selectedBlockId,
+              rest
+            );
+          }
+          return;
+        }
         this.pageLayout = updateBlockProps(
           this.pageLayout,
           this.selectedBlockId,
@@ -811,12 +1025,7 @@ export default {
       if (!this.selectedBlockId) {
         return;
       }
-      this.applyDocumentChange(() => {
-        this.pageLayout = ensureRequiredSystemBlocks(
-          removeBlock(this.pageLayout, this.selectedBlockId)
-        );
-        this.selectedBlockId = null;
-      });
+      this.tryRemoveBlock(this.selectedBlockId);
     },
     onBlockImageUpload(payload) {
       const formData = new FormData();
@@ -826,7 +1035,9 @@ export default {
       api
         .uploadImageCheckoutFlow(formData)
         .then((response) => {
-          this.onBlockPropsUpdate({ src: response.url });
+          this.onBlockPropsUpdate({
+            [payload.prop || 'src']: response.url,
+          });
         })
         .catch((err) => {
           this.$message({ type: 'error', message: err });
@@ -1040,8 +1251,22 @@ export default {
 
 .preview {
   width: 100%;
+  overflow-x: hidden;
   overflow-y: auto;
   max-height: calc(100% - 4rem);
+  min-height: 36rem;
+}
+
+.visual-editor .preview {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  align-items: stretch;
+}
+
+.visual-editor .preview > * {
+  flex-shrink: 0;
 }
 
 .preview .bb-aside {

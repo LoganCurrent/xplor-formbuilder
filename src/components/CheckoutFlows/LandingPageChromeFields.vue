@@ -58,6 +58,7 @@
           <ApolloInputFile
             accept="image/*"
             :data="{ key: field.key }"
+            :hide-file-names="true"
             :http-request="onUpload"
             @change="$emit('validate', formFields[field.key], field)"
             :error="fieldErrors[field.key]"

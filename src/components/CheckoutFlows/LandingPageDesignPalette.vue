@@ -46,15 +46,17 @@
 <script>
 import {
   CUSTOM_BUTTON,
+  CUSTOM_CARD,
   CUSTOM_COLUMNS,
   CUSTOM_DIVIDER,
   CUSTOM_HEADING,
   CUSTOM_IMAGE,
+  CUSTOM_SECTION,
   CUSTOM_TEXT,
 } from '@/utils/landingPageLayout';
 
 const HELP_TEXT =
-  'Drag a component onto the page. Click on a component to reveal settings on the right side panel.';
+  'Drag a component onto the page. Components must sit on a card, which sits on a section. Each row can hold at most two sections. Click a component to edit it on the right.';
 
 export default {
   name: 'LandingPageDesignPalette',
@@ -76,6 +78,8 @@ export default {
         { type: CUSTOM_BUTTON, label: 'Button', icon: 'link' },
         { type: CUSTOM_COLUMNS, label: 'Columns', icon: 'copy' },
         { type: CUSTOM_DIVIDER, label: 'Divider', icon: 'minus' },
+        { type: CUSTOM_CARD, label: 'Card', icon: 'copy' },
+        { type: CUSTOM_SECTION, label: 'Section', icon: 'image' },
       ],
     };
   },
@@ -98,7 +102,7 @@ export default {
       this.helpOpen = false;
     },
     onDragStart(event, type) {
-      event.dataTransfer.effectAllowed = 'copy';
+      event.dataTransfer.effectAllowed = 'copyMove';
       event.dataTransfer.setData('text/plain', type);
       if (typeof event.dataTransfer.setDragImage === 'function') {
         const node = document.createElement('div');

@@ -44,6 +44,7 @@
     v-else-if="block.type === 'system.remaining'"
     class="remaining locked-copy"
     :class="{ muted: !settings.globalLimit }"
+    :style="textStyle({ fontSize: 16, fontWeight: 600 })"
   >
     {{
       settings.globalLimit
@@ -51,7 +52,7 @@
         : 'Remaining (hidden until a limit is set)'
     }}
   </div>
-  <div v-else-if="block.type === 'system.checkoutPackage'">
+  <div v-else-if="block.type === 'system.checkoutPackage'" class="checkout-package">
     <div
       class="cta editable-copy"
       :style="checkoutButtonStyle"
@@ -177,6 +178,7 @@
 <script>
 import { cssFontFamily } from '@/utils/landingPageFonts';
 import {
+  checkoutCtaSizeStyle,
   paddingStyleFromBlock,
   sanitizeInlineHtml,
 } from '@/utils/landingPageLayout';
@@ -230,21 +232,48 @@ export default {
     },
     imageStyle() {
       return {
-        width: this.prop('width', 100) + '%',
-        ...this.imageMargins,
+        width: '100%',
+        height: 'auto',
+        display: 'block',
       };
     },
     buttonStyle() {
+      const family =
+        this.previewBlockId === this.block.id && this.previewFontFamily
+          ? this.previewFontFamily
+          : this.prop('fontFamily', this.pageFont);
       return {
         backgroundColor: this.prop('backgroundColor', '#00152A'),
         color: this.prop('color', '#FFFFFF'),
+        fontSize: `${this.prop('fontSize', 16)}px`,
+        fontFamily: cssFontFamily(family),
+        fontWeight: this.prop('fontWeight', 600),
+        width: '100%',
+        maxWidth: '100%',
+        minWidth: 0,
+        height: '100%',
+        flex: '1 1 auto',
+        alignSelf: 'stretch',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        boxSizing: 'border-box',
         ...paddingStyleFromBlock(this.block),
       };
     },
     checkoutButtonStyle() {
+      const family =
+        this.previewBlockId === this.block.id && this.previewFontFamily
+          ? this.previewFontFamily
+          : this.prop('fontFamily', this.pageFont);
       return {
         backgroundColor: this.settings.button_color || '#00152A',
         borderColor: this.settings.button_color || '#00152A',
+        color: this.prop('color', '#FFFFFF'),
+        fontSize: `${this.prop('fontSize', 16)}px`,
+        fontFamily: cssFontFamily(family),
+        fontWeight: this.prop('fontWeight', 600),
+        ...checkoutCtaSizeStyle(this.block),
         ...paddingStyleFromBlock(this.block),
       };
     },
@@ -320,22 +349,28 @@ export default {
   font-weight: 400;
   color: #8b9bac;
 }
-.cta {
+.checkout-package {
   width: 100%;
+}
+.cta {
   color: #fff;
   border: none;
   padding: 0.75rem 1rem;
   font-weight: 600;
   border-radius: 4px;
-  margin: 0;
   text-align: center;
   box-sizing: border-box;
   white-space: nowrap;
 }
 .help-footer {
-  margin: 1rem 0 0;
+  margin-top: 1rem;
+  margin-left: calc(-1 * var(--card-pad-left, 20px));
+  margin-right: calc(-1 * var(--card-pad-right, 20px));
+  margin-bottom: calc(-1 * var(--card-pad-bottom, 0px));
   padding: 0.75rem;
   background: rgb(235, 244, 250);
+  border-bottom-left-radius: var(--card-radius, 0px);
+  border-bottom-right-radius: var(--card-radius, 0px);
   font-size: 0.625rem;
   font-weight: 600;
   color: rgb(97, 112, 128);
@@ -361,15 +396,17 @@ export default {
   line-height: 1.5;
 }
 .custom-button {
-  width: auto;
-  min-width: 10rem;
+  width: 100%;
+  min-width: 0;
   color: #fff;
   border: none;
   padding: 0.75rem 1.25rem;
   font-weight: 600;
   border-radius: 4px;
   margin: 0;
-  display: inline-block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   text-align: center;
   box-sizing: border-box;
   white-space: nowrap;
@@ -401,9 +438,6 @@ export default {
   outline: none;
   cursor: text;
   min-width: 1ch;
-  border: 1px solid #d0d5db;
-  border-radius: 4px;
-  padding: 0.15rem 0.35rem;
   box-sizing: border-box;
 }
 .custom-text[data-inline-editor] {

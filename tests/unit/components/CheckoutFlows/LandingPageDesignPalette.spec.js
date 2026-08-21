@@ -10,7 +10,7 @@ describe('LandingPageDesignPalette.vue', () => {
 
     expect(wrapper.find('.palette-help').exists()).toBe(false);
     expect(wrapper.find('.palette-help-tip').attributes('aria-label')).toContain(
-      'Drag a component onto the page. Click on a component to reveal settings on the right side panel.'
+      'Drag a component onto the page. Components must sit on a card, which sits on a section. Each row can hold at most two sections.'
     );
   });
 
